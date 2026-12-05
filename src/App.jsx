@@ -44,7 +44,7 @@ import { AdminLoginPage, AdminDashboardPage } from './pages/admin/AdminPages'
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <NotificationProvider>
         <BookingProvider>
           <AuthProvider>
