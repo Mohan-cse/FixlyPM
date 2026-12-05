@@ -1,0 +1,133 @@
+export const INITIAL_SERVICES = [
+  {
+    id: 'electrician',
+    name: 'Electrician',
+    shortDescription: 'Wiring fixes, MCB/switchboard repairs, ceiling fans, lighting and power socket installation.',
+    fullDescription:
+      'Licensed-style demo electrical services covering circuit troubleshooting, switchboard replacement, inverter hookups, fan installation, and safety checks.',
+    demoStartingPrice: 299,
+    estimatedDuration: '45 - 90 mins',
+    iconName: 'Zap',
+    popular: true,
+    commonTasks: ['Switch & socket repair', 'Ceiling fan installation', 'MCB & fuse check', 'LED lighting setup'],
+  },
+  {
+    id: 'plumber',
+    name: 'Plumber',
+    shortDescription: 'Tap & mixer leaks, pipe fittings, sink blockages, flush tank repairs and water line checks.',
+    fullDescription:
+      'On-demand plumbing repairs for leaking faucets, blocked drains, overhead tank valves, bathroom fittings, and kitchen sink installations.',
+    demoStartingPrice: 279,
+    estimatedDuration: '45 - 75 mins',
+    iconName: 'Droplets',
+    popular: true,
+    commonTasks: ['Tap & mixer replacement', 'Drain unclogging', 'Flush tank repair', 'Pipe leak sealing'],
+  },
+  {
+    id: 'carpenter',
+    name: 'Carpenter',
+    shortDescription: 'Door hinges, cabinet locks, wardrobe handles, furniture assembly and woodwork repairs.',
+    fullDescription:
+      'Precision carpentry work including door alignment, lock replacement, modular furniture assembly, hinge repairs, and shelving installation.',
+    demoStartingPrice: 349,
+    estimatedDuration: '60 - 120 mins',
+    iconName: 'Hammer',
+    popular: true,
+    commonTasks: ['Door lock & latch repair', 'Wardrobe hinge fix', 'Wall shelf mounting', 'Furniture assembly'],
+  },
+  {
+    id: 'ac-repair',
+    name: 'AC Repair',
+    shortDescription: 'Split & window AC servicing, cooling diagnostics, filter cleaning and airflow inspection.',
+    fullDescription:
+      'Complete cooling maintenance including indoor/outdoor unit jet cleaning, thermostat diagnostics, drainage line clearing, and cooling performance check.',
+    demoStartingPrice: 499,
+    estimatedDuration: '60 - 90 mins',
+    iconName: 'Wind',
+    popular: true,
+    commonTasks: ['Foam-jet AC service', 'Water leakage fix', 'Low cooling inspection', 'Noise check'],
+  },
+  {
+    id: 'cleaning',
+    name: 'Cleaning',
+    shortDescription: 'Deep kitchen & bathroom cleaning, sofa sanitization, floor scrubbing and move-in cleanup.',
+    fullDescription:
+      'Thorough residential cleaning packages tailored for bathrooms, kitchens, upholstery, and full-home deep sanitization.',
+    demoStartingPrice: 599,
+    estimatedDuration: '90 - 180 mins',
+    iconName: 'Sparkles',
+    popular: true,
+    commonTasks: ['Bathroom deep clean', 'Kitchen degreasing', 'Sofa & carpet wash', 'Balcony scrubbing'],
+  },
+  {
+    id: 'painting',
+    name: 'Painting',
+    shortDescription: 'Interior wall touch-ups, waterproof primer coat, room repainting and texture accents.',
+    fullDescription:
+      'Clean and reliable residential painting estimates for single-wall touch-ups, dampness priming, and full bedroom or living room repaints.',
+    demoStartingPrice: 899,
+    estimatedDuration: 'Half-day - 2 days',
+    iconName: 'Paintbrush',
+    popular: true,
+    commonTasks: ['Single room repaint', 'Wall crack putty & touch-up', 'Damp wall treatment', 'Door & grille paint'],
+  },
+  {
+    id: 'appliance-repair',
+    name: 'Appliance Repair',
+    shortDescription: 'Washing machine, refrigerator, microwave and geyser diagnostics and part replacement.',
+    fullDescription:
+      'Multi-brand home appliance inspection and repair for front/top-load washers, refrigerators, microwaves, and water heaters.',
+    demoStartingPrice: 399,
+    estimatedDuration: '60 - 90 mins',
+    iconName: 'Wrench',
+    popular: true,
+    commonTasks: ['Washing machine drum/drain fix', 'Fridge cooling check', 'Geyser thermostat repair', 'Microwave heating check'],
+  },
+  {
+    id: 'pest-control',
+    name: 'Pest Control',
+    shortDescription: 'Cockroach gel treatment, ant barrier spray, termite inspection and general home protection.',
+    fullDescription:
+      'Targeted odorless gel and spray treatments for kitchens, bathrooms, and utility areas to manage common household pests.',
+    demoStartingPrice: 699,
+    estimatedDuration: '60 - 90 mins',
+    iconName: 'Bug',
+    popular: true,
+    commonTasks: ['Kitchen cockroach treatment', 'Ant & silverfish control', 'Termite inspection', 'Bedbug spot check'],
+  },
+  {
+    id: 'ro-purifier',
+    name: 'RO Water Purifier',
+    shortDescription: 'Filter & membrane replacement, TDS testing, pump pressure check and purifier servicing.',
+    fullDescription:
+      'Scheduled and emergency water purifier servicing including sediment/carbon filter swaps, RO membrane checks, and TDS calibration.',
+    demoStartingPrice: 349,
+    estimatedDuration: '45 - 60 mins',
+    iconName: 'GlassWater',
+    popular: false,
+    commonTasks: ['Complete filter kit service', 'TDS level testing', 'Booster pump check', 'Leakage & pipe fix'],
+  },
+  {
+    id: 'home-maintenance',
+    name: 'Home Maintenance',
+    shortDescription: 'Curtain rods, TV wall mounts, mirror hanging, waterproofing patches and general handyman tasks.',
+    fullDescription:
+      'Versatile handyman support for everyday household fixes, drilling, mounting hardware, sealant application, and preventive checkups.',
+    demoStartingPrice: 299,
+    estimatedDuration: '45 - 90 mins',
+    iconName: 'Home',
+    popular: false,
+    commonTasks: ['Curtain rod & blind mount', 'TV bracket installation', 'Silicone gap sealing', 'General handyman hour'],
+  },
+]
+
+export const DEMO_SERVICE_AREAS = [
+  'Indiranagar',
+  'Koramangala',
+  'HSR Layout',
+  'Whitefield',
+  'Jayanagar',
+  'Malleshwaram',
+  'Bandra West',
+  'Andheri East',
+]

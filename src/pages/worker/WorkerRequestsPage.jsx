@@ -1,0 +1,279 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  MapPin,
+  Calendar,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  Eye,
+  Power,
+  X,
+  AlertCircle,
+} from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { useBooking } from '../../context/BookingContext'
+import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters'
+
+export function WorkerRequestsPage() {
+  const { currentUser } = useAuth()
+  const { bookings, acceptBooking, rejectBooking, toggleWorkerAvailability } = useBooking()
+
+  const [selectedRequest, setSelectedRequest] = useState(null)
+  const [feedback, setFeedback] = useState(null)
+
+  const incomingRequests = currentUser?.isOnline
+    ? bookings.filter(
+        (b) =>
+          b.bookingStatus === 'Pending' &&
+          !b.workerId &&
+          !(b.rejectedByWorkerIds || []).includes(currentUser.id) &&
+          (b.requestedWorkerId === currentUser.id ||
+            (!b.requestedWorkerId && b.serviceId === currentUser.serviceId))
+      )
+    : []
+
+  const handleAccept = (bookingId) => {
+    const res = acceptBooking(bookingId, currentUser.id)
+    if (res.ok) {
+      setSelectedRequest(null)
+      setFeedback({
+        type: 'success',
+        message: `Booking ${bookingId} accepted! Moved to your Accepted Jobs.`,
+      })
+    } else {
+      setFeedback({
+        type: 'error',
+        message: res.error || 'Could not accept booking.',
+      })
+    }
+  }
+
+  const handleReject = (bookingId) => {
+    rejectBooking(bookingId, currentUser.id)
+    setSelectedRequest(null)
+    setFeedback({
+      type: 'info',
+      message: `Booking ${bookingId} rejected and removed from your active request queue.`,
+    })
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-navy-900">Incoming Job Requests</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Review customer problem descriptions, general service area, and estimated pay before
+            accepting.
+          </p>
+        </div>
+        <Link to="/worker/jobs" className="btn-secondary text-xs">
+          View My Accepted Jobs →
+        </Link>
+      </div>
+
+      {feedback && (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-sm font-semibold ${
+            feedback.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : feedback.type === 'error'
+                ? 'border-red-200 bg-red-50 text-red-800'
+                : 'border-slate-200 bg-white text-navy-800'
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {feedback.type === 'error' ? (
+              <AlertCircle className="h-4 w-4 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            )}
+            {feedback.message}
+          </span>
+          {feedback.type === 'success' && (
+            <Link to="/worker/jobs" className="text-xs font-bold underline">
+              Go to My Jobs
+            </Link>
+          )}
+        </div>
+      )}
+
+      {!currentUser?.isOnline ? (
+        <div className="card-base p-10 text-center">
+          <Power className="mx-auto h-10 w-10 text-slate-400" />
+          <h2 className="mt-3 text-lg font-bold text-navy-900">You are Currently Offline</h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+            Offline workers do not receive new demo booking requests. Switch online when you are
+            ready to accept jobs.
+          </p>
+          <button
+            type="button"
+            onClick={() => toggleWorkerAvailability(currentUser.id)}
+            className="btn-primary mt-5"
+          >
+            <Power className="h-4 w-4" />
+            Go Online Now
+          </button>
+        </div>
+      ) : incomingRequests.length === 0 ? (
+        <div className="card-base p-10 text-center">
+          <h2 className="text-lg font-bold text-navy-900">No Pending Requests</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            New bookings in the &ldquo;{currentUser.serviceId}&rdquo; category will appear here
+            automatically.
+          </p>
+        </div>
+      ) : (
+        <div className="grid gap-4">
+          {incomingRequests.map((req) => (
+            <div key={req.bookingId} className="card-base p-5 sm:p-6">
+              <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-lg bg-navy-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white">
+                      {req.bookingId}
+                    </span>
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 border border-amber-200">
+                      Pending Request
+                    </span>
+                    {req.requestedWorkerId === currentUser.id && (
+                      <span className="rounded-full bg-electric-50 px-2.5 py-0.5 text-xs font-bold text-electric-700">
+                        Direct Request for You
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="text-lg font-bold text-navy-900">{req.serviceName}</h2>
+                  <p className="text-sm text-slate-600">{req.problemDescription}</p>
+
+                  <div className="flex flex-wrap gap-4 pt-1 text-xs font-medium text-slate-500">
+                    <span className="flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-electric-600" />
+                      Area: {req.address?.area}, {req.address?.city}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5 text-electric-600" />
+                      {formatDate(req.scheduledDate)}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-electric-600" />
+                      {req.scheduledTime}
+                    </span>
+                    <span>Requested: {formatDateTime(req.createdAt)}</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-100 pt-4 lg:items-end lg:border-t-0 lg:pt-0">
+                  <div className="text-left lg:text-right">
+                    <p className="text-[11px] font-medium text-slate-500">Estimated Payout (Demo)</p>
+                    <p className="text-xl font-extrabold text-emerald-700">
+                      {formatCurrency(req.estimatedServiceCharge)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRequest(req)}
+                      className="btn-secondary px-3.5 py-2 text-xs"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      View Details
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleReject(req.bookingId)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Reject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAccept(req.bookingId)}
+                      className="btn-primary px-4 py-2 text-xs"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Accept Request
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Request Details Modal */}
+      {selectedRequest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl sm:p-8">
+            <div className="flex items-start justify-between">
+              <div>
+                <span className="font-mono text-xs font-bold text-electric-600">
+                  {selectedRequest.bookingId}
+                </span>
+                <h2 className="text-xl font-extrabold text-navy-900">
+                  {selectedRequest.serviceName} Request Details
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedRequest(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-surface-muted"
+                aria-label="Close request details"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-sm text-slate-700">
+              <div className="rounded-xl bg-surface-subtle p-3.5">
+                <p className="text-xs font-bold uppercase text-slate-400">Problem Description</p>
+                <p className="mt-1">{selectedRequest.problemDescription}</p>
+                {selectedRequest.additionalRequirements && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    <strong>Notes:</strong> {selectedRequest.additionalRequirements}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border border-slate-100 p-3">
+                  <p className="text-slate-400">General Area</p>
+                  <p className="mt-0.5 font-bold text-navy-900">
+                    {selectedRequest.address?.area}, {selectedRequest.address?.city}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-100 p-3">
+                  <p className="text-slate-400">Schedule</p>
+                  <p className="mt-0.5 font-bold text-navy-900">
+                    {formatDate(selectedRequest.scheduledDate)} • {selectedRequest.scheduledTime}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => handleReject(selectedRequest.bookingId)}
+                className="flex-1 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100"
+              >
+                Reject Request
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAccept(selectedRequest.bookingId)}
+                className="btn-primary flex-1 text-xs"
+              >
+                Accept Request ({formatCurrency(selectedRequest.estimatedServiceCharge)})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

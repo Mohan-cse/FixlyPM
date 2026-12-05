@@ -1,0 +1,156 @@
+import { useState, useMemo } from 'react'
+import { Link } from 'react-router-dom'
+import { Calendar, Clock, MapPin, ArrowRight } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { useBooking } from '../../context/BookingContext'
+import { StatusBadge } from '../../components/common/StatusBadge'
+import { formatCurrency, formatDate, getTodayInputDate } from '../../utils/formatters'
+
+const JOB_TABS = [
+  { id: 'accepted', label: 'Accepted' },
+  { id: 'upcoming', label: 'Upcoming' },
+  { id: 'active', label: 'Active' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'rejected', label: 'Rejected' },
+]
+
+export function WorkerJobsPage() {
+  const { currentUser } = useAuth()
+  const { bookings } = useBooking()
+  const [activeTab, setActiveTab] = useState('accepted')
+
+  const todayStr = getTodayInputDate()
+
+  const categorized = useMemo(() => {
+    const mine = bookings.filter((b) => b.workerId === currentUser?.id)
+    return {
+      accepted: mine.filter((b) => b.bookingStatus === 'Accepted'),
+      upcoming: mine.filter(
+        (b) =>
+          ['Accepted', 'Worker Assigned'].includes(b.bookingStatus) &&
+          b.scheduledDate > todayStr
+      ),
+      active: mine.filter((b) =>
+        ['Worker On The Way', 'Worker Arrived', 'Service In Progress'].includes(b.bookingStatus)
+      ),
+      completed: mine.filter((b) => b.bookingStatus === 'Completed'),
+      rejected: bookings.filter((b) =>
+        (b.rejectedByWorkerIds || []).includes(currentUser?.id)
+      ),
+    }
+  }, [bookings, currentUser?.id, todayStr])
+
+  const currentList = categorized[activeTab] || []
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-navy-900">Job Management</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Manage accepted jobs and update live status milestones as you serve customers.
+          </p>
+        </div>
+        <Link to="/worker/requests" className="btn-primary text-xs">
+          Check New Requests
+        </Link>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        {JOB_TABS.map((tab) => {
+          const count = categorized[tab.id]?.length || 0
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
+                activeTab === tab.id
+                  ? 'bg-navy-900 text-white'
+                  : 'bg-white text-slate-600 hover:bg-surface-muted'
+              }`}
+            >
+              {tab.label}
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs ${
+                  activeTab === tab.id ? 'bg-electric-600 text-white' : 'bg-slate-100 text-navy-800'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      {currentList.length === 0 ? (
+        <div className="card-base p-10 text-center">
+          <p className="text-base font-bold text-navy-900">No {activeTab} jobs</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Jobs in this stage will appear here automatically.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {currentList.map((job) => (
+            <div key={job.bookingId} className="card-base p-5 sm:p-6">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-electric-600">
+                      {job.bookingId}
+                    </span>
+                    {activeTab === 'rejected' ? (
+                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700 border border-red-200">
+                        Rejected by You
+                      </span>
+                    ) : (
+                      <StatusBadge status={job.bookingStatus} />
+                    )}
+                  </div>
+                  <h2 className="text-lg font-bold text-navy-900">
+                    {job.serviceName} • {job.customerName}
+                  </h2>
+                  <p className="text-sm text-slate-600">{job.problemDescription}</p>
+                  <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-500">
+                    <span className="flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5 text-electric-600" />
+                      {formatDate(job.scheduledDate)}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-electric-600" />
+                      {job.scheduledTime}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-electric-600" />
+                      {job.address?.area}, {job.address?.city}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                  <div className="text-left sm:text-right">
+                    <p className="text-[11px] text-slate-500">Est. Service Pay</p>
+                    <p className="text-lg font-extrabold text-emerald-700">
+                      {formatCurrency(job.estimatedServiceCharge)}
+                    </p>
+                  </div>
+                  {activeTab !== 'rejected' && (
+                    <Link
+                      to={`/worker/jobs/${job.bookingId}`}
+                      className="btn-primary px-4 py-2 text-xs"
+                    >
+                      Manage Job
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
