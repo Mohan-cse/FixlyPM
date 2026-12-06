@@ -11,6 +11,7 @@ import {
   User,
   KeyRound,
   Navigation,
+  Phone,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
@@ -18,7 +19,7 @@ import { usePreferences } from '../../context/PreferencesContext'
 import { CANCELLABLE_STATUSES } from '../../utils/constants'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
-import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters'
+import { formatDate, formatDateTime } from '../../utils/formatters'
 
 const TIMELINE_STAGES = [
   'Pending',
@@ -183,13 +184,12 @@ export function BookingTrackingPage() {
           <div className="flex items-start gap-2.5 text-sm">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
             <div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Estimated Total</p>
-              <p className="text-lg font-extrabold text-navy-900 dark:text-white">
-                {formatCurrency(booking.estimatedPrice)}
+              <p className="text-xs text-slate-500 dark:text-slate-400">Service Pricing</p>
+              <p className="text-sm font-extrabold text-navy-900 dark:text-white">
+                Confirmed on Inspection
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Service {formatCurrency(booking.estimatedServiceCharge)} + Fee{' '}
-                {formatCurrency(booking.demoPlatformFee)}
+                Discuss work &amp; quote directly with your professional
               </p>
             </div>
           </div>
@@ -282,17 +282,33 @@ export function BookingTrackingPage() {
                     </div>
                   </div>
                 </div>
-                <div className="space-y-1 rounded-xl bg-surface-subtle p-3 text-xs text-slate-600 dark:bg-navy-950 dark:text-slate-300">
+                <div className="space-y-1.5 rounded-xl bg-surface-subtle p-3 text-xs text-slate-600 dark:bg-navy-950 dark:text-slate-300">
                   <p>
                     <strong>Experience:</strong> {assignedWorker.experienceYears} years
                   </p>
                   <p>
                     <strong>Rating:</strong> {assignedWorker.sampleRating} ★
                   </p>
-                  <p>
-                    <strong>Location:</strong> {assignedWorker.serviceArea}
-                  </p>
+                  {assignedWorker.serviceArea && (
+                    <p>
+                      <strong>Location:</strong> {assignedWorker.serviceArea}
+                    </p>
+                  )}
+                  {assignedWorker.mobile && (
+                    <p>
+                      <strong>Phone:</strong> {assignedWorker.mobile}
+                    </p>
+                  )}
                 </div>
+                {assignedWorker.mobile && (
+                  <a
+                    href={`tel:${assignedWorker.mobile}`}
+                    className="btn-primary w-full text-xs"
+                  >
+                    <Phone className="h-4 w-4" />
+                    Call {assignedWorker.name.split(' ')[0]} ({assignedWorker.mobile})
+                  </a>
+                )}
                 <Link
                   to={`/customer/workers/${assignedWorker.id}`}
                   className="btn-secondary w-full text-xs"

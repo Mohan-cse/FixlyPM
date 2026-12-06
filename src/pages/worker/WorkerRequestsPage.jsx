@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
-import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters'
+import { formatDate, formatDateTime } from '../../utils/formatters'
 
 export function WorkerRequestsPage() {
   const { currentUser } = useAuth()
@@ -180,10 +180,10 @@ export function WorkerRequestsPage() {
                 <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-100 pt-4 dark:border-navy-800 lg:items-end lg:border-t-0 lg:pt-0">
                   <div className="text-left lg:text-right">
                     <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      Estimated Payout
+                      Pricing
                     </p>
-                    <p className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400">
-                      {formatCurrency(req.estimatedServiceCharge)}
+                    <p className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
+                      Quote on Inspection
                     </p>
                   </div>
 
@@ -283,7 +283,7 @@ export function WorkerRequestsPage() {
                 onClick={() => handleAccept(selectedRequest.bookingId)}
                 className="btn-primary flex-1 text-xs"
               >
-                Accept Request ({formatCurrency(selectedRequest.estimatedServiceCharge)})
+                Accept Request
               </button>
             </div>
           </div>

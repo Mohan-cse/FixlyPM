@@ -10,13 +10,14 @@ import {
   Clock,
   AlertCircle,
   KeyRound,
+  Phone,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { ALLOWED_WORKER_TRANSITIONS } from '../../utils/constants'
 import { StatusBadge } from '../../components/common/StatusBadge'
-import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters'
+import { formatDate, formatDateTime } from '../../utils/formatters'
 
 const WORKER_STEP_ACTIONS = [
   {
@@ -192,9 +193,22 @@ export function WorkerJobDetailPage() {
           <div className="flex items-start gap-2.5 text-sm">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
             <div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Service Earnings</p>
-              <p className="text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
-                {formatCurrency(job.estimatedServiceCharge)}
+              <p className="text-xs text-slate-500 dark:text-slate-400">Customer Contact</p>
+              {isAssignedToMe && job.customerMobile ? (
+                <a
+                  href={`tel:${job.customerMobile}`}
+                  className="btn-primary mt-1 px-3 py-1.5 text-xs"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  Call {job.customerMobile}
+                </a>
+              ) : (
+                <p className="text-xs font-semibold text-navy-900 dark:text-white">
+                  {isAssignedToMe ? 'Phone not provided' : 'Visible after accepting job'}
+                </p>
+              )}
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Quote confirmed on inspection
               </p>
             </div>
           </div>

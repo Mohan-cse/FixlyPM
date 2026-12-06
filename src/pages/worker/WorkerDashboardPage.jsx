@@ -208,7 +208,7 @@ export function WorkerDashboardPage() {
                       {req.bookingId}
                     </span>
                     <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                      Est. {formatCurrency(req.estimatedServiceCharge)}
+                      Quote on Inspection
                     </span>
                   </div>
                   <p className="mt-1 text-sm font-bold text-navy-900 dark:text-white">

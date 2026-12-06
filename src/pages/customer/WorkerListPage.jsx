@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Search, Star, MapPin, Briefcase, Filter } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
-import { formatCurrency } from '../../utils/formatters'
 
 export function WorkerListPage() {
   const { workers, services } = useBooking()
@@ -49,8 +48,6 @@ export function WorkerListPage() {
       .sort((a, b) => {
         if (sortBy === 'rating-desc') return (b.sampleRating || 0) - (a.sampleRating || 0)
         if (sortBy === 'exp-desc') return (b.experienceYears || 0) - (a.experienceYears || 0)
-        if (sortBy === 'price-asc') return (a.estimatedPrice || 0) - (b.estimatedPrice || 0)
-        if (sortBy === 'price-desc') return (b.estimatedPrice || 0) - (a.estimatedPrice || 0)
         return 0
       })
   }, [workers, serviceFilter, areaFilter, availabilityFilter, minRating, query, sortBy])
@@ -131,8 +128,6 @@ export function WorkerListPage() {
           >
             <option value="rating-desc">Sort: Highest Rating</option>
             <option value="exp-desc">Sort: Most Experienced</option>
-            <option value="price-asc">Sort: Price Low to High</option>
-            <option value="price-desc">Sort: Price High to Low</option>
           </select>
         </div>
 
@@ -239,11 +234,9 @@ export function WorkerListPage() {
               <div className="mt-5 border-t border-slate-100 pt-4 dark:border-navy-800">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Starting Charge
-                    </p>
-                    <p className="text-base font-extrabold text-navy-900 dark:text-white">
-                      {formatCurrency(worker.estimatedPrice)}
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Pricing</p>
+                    <p className="text-xs font-extrabold text-navy-900 dark:text-white">
+                      Quote on Inspection
                     </p>
                   </div>
                   <div className="flex gap-2">

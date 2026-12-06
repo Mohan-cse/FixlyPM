@@ -70,6 +70,52 @@ export function PreferencesProvider({ children }) {
     })
   }, [])
 
+  const requestAddressFromGps = useCallback(async () => {
+    const posRes = await requestCurrentLocation()
+    if (!posRes.ok || !posRes.coords) return posRes
+
+    const { lat, lng } = posRes.coords
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`
+      )
+      if (!response.ok) throw new Error('Reverse geocode unavailable')
+      const data = await response.json()
+      const addr = data?.address || {}
+      const parsed = {
+        building: addr.house_number || addr.building || addr.amenity || '',
+        street: addr.road || addr.residential || addr.pedestrian || '',
+        area:
+          addr.suburb ||
+          addr.neighbourhood ||
+          addr.quarter ||
+          addr.village ||
+          addr.town ||
+          addr.city_district ||
+          '',
+        city: addr.city || addr.town || addr.state_district || addr.county || '',
+        pinCode: (addr.postcode || '').replace(/\D/g, '').slice(0, 6),
+        displayName: data?.display_name || '',
+        coords: posRes.coords,
+      }
+      return { ok: true, address: parsed, coords: posRes.coords }
+    } catch {
+      return {
+        ok: true,
+        address: {
+          building: '',
+          street: '',
+          area: '',
+          city: '',
+          pinCode: '',
+          displayName: '',
+          coords: posRes.coords,
+        },
+        coords: posRes.coords,
+      }
+    }
+  }, [requestCurrentLocation])
+
   useEffect(() => {
     if (!liveLocationEnabled || !navigator.geolocation) {
       if (watchIdRef.current !== null && navigator.geolocation) {
@@ -147,6 +193,7 @@ export function PreferencesProvider({ children }) {
         locationError,
         locating,
         requestCurrentLocation,
+        requestAddressFromGps,
         t,
       }}
     >

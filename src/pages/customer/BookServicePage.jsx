@@ -19,15 +19,14 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
-import { DEMO_SERVICE_AREAS } from '../../data/services'
 import { TIME_SLOTS } from '../../utils/constants'
-import { formatCurrency, formatDate, getTodayInputDate } from '../../utils/formatters'
+import { formatDate, getTodayInputDate } from '../../utils/formatters'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
 import { WorkerAvatar } from '../../components/common/WorkerAvatar'
 
 const STEPS = [
   'Service',
-  'Problem',
+  'Details',
   'Location',
   'Schedule',
   'Worker',
@@ -39,7 +38,7 @@ export function BookServicePage() {
   const [searchParams] = useSearchParams()
   const { currentUser } = useAuth()
   const { services, workers, createBooking } = useBooking()
-  const { liveCoords, requestCurrentLocation, locating, setLiveLocationEnabled } = usePreferences()
+  const { liveCoords, requestAddressFromGps, locating, setLiveLocationEnabled } = usePreferences()
 
   const preselectedServiceId = searchParams.get('service') || ''
   const preselectedWorkerId = searchParams.get('worker') || ''
@@ -48,11 +47,13 @@ export function BookServicePage() {
   const [step, setStep] = useState(preselectedServiceId ? 2 : 1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [gpsStatus, setGpsStatus] = useState('')
   const [createdBooking, setCreatedBooking] = useState(null)
 
   const [form, setForm] = useState({
     serviceId: preselectedServiceId || services[0]?.id || 'electrician',
     serviceSubType: '',
+    customServiceType: '',
     problemDescription: '',
     additionalRequirements: '',
     imageAttachmentName: '',
@@ -86,10 +87,8 @@ export function BookServicePage() {
     [workers, form.requestedWorkerId]
   )
 
-  const estimatedServiceCharge =
-    selectedWorker?.estimatedPrice || selectedService?.demoStartingPrice || 299
-  const platformFee = 49
-  const estimatedTotal = estimatedServiceCharge + platformFee
+  const resolvedServiceType =
+    form.customServiceType.trim() || form.serviceSubType || `General ${selectedService?.name || ''} Work`
 
   const handleImageChange = (e) => {
     const file = e.target.files?.[0]
@@ -102,19 +101,31 @@ export function BookServicePage() {
     }))
   }
 
-  const handleUseLiveGps = async () => {
+  const handleAutoFillGps = async () => {
     setError('')
-    const res = await requestCurrentLocation()
-    if (res.ok && res.coords) {
-      setLiveLocationEnabled(true)
-      setForm((prev) => ({
-        ...prev,
-        coords: res.coords,
-        directions: prev.directions || `Live GPS: ${res.coords.lat}, ${res.coords.lng}`,
-      }))
-    } else if (res.error) {
-      setError(res.error)
+    setGpsStatus('')
+    const res = await requestAddressFromGps()
+    if (!res.ok) {
+      setError(res.error || 'Could not detect live GPS location.')
+      return
     }
+
+    setLiveLocationEnabled(true)
+    const detected = res.address || {}
+    setForm((prev) => ({
+      ...prev,
+      building: prev.building || detected.building || '',
+      street: detected.street || prev.street || '',
+      area: detected.area || prev.area || '',
+      city: detected.city || prev.city || '',
+      pinCode: detected.pinCode || prev.pinCode || '',
+      coords: res.coords,
+    }))
+    setGpsStatus(
+      detected.area || detected.city
+        ? `Address auto-filled from GPS (${res.coords.lat}, ${res.coords.lng}). Please add house/door number if needed.`
+        : `GPS coordinates attached (${res.coords.lat}, ${res.coords.lng}). Please enter your street and area below.`
+    )
   }
 
   const validateCurrentStep = () => {
@@ -124,6 +135,10 @@ export function BookServicePage() {
       return false
     }
     if (step === 2) {
+      if (!form.serviceSubType && !form.customServiceType.trim()) {
+        setError('Please select a service type from the list or type your own.')
+        return false
+      }
       if (form.problemDescription.trim().length < 10) {
         setError('Please describe the problem in at least 10 characters.')
         return false
@@ -131,7 +146,7 @@ export function BookServicePage() {
     }
     if (step === 3) {
       if (!form.building.trim() || !form.street.trim() || !form.area.trim() || !form.city.trim()) {
-        setError('Please fill in building, street, area, and city.')
+        setError('Please fill in house/building, street, area, and city.')
         return false
       }
       if (!/^\d{6}$/.test(form.pinCode.trim())) {
@@ -170,11 +185,10 @@ export function BookServicePage() {
       const booking = await createBooking({
         customerId: currentUser.id,
         customerName: currentUser.name,
+        customerMobile: currentUser.mobile || '',
         serviceId: form.serviceId,
         serviceName: selectedService?.name,
-        problemDescription: form.serviceSubType
-          ? `[${form.serviceSubType}] ${form.problemDescription.trim()}`
-          : form.problemDescription.trim(),
+        problemDescription: `[${resolvedServiceType}] ${form.problemDescription.trim()}`,
         additionalRequirements: form.additionalRequirements.trim(),
         imageAttachmentName: form.imageAttachmentName,
         address: {
@@ -208,7 +222,8 @@ export function BookServicePage() {
           Book a Home Service
         </h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          Complete the steps below to dispatch your request to nearby verified professionals.
+          Select your service, auto-fill location with live GPS, and connect directly with a
+          verified professional.
         </p>
       </div>
 
@@ -256,7 +271,7 @@ export function BookServicePage() {
 
       {/* STEP CONTENT */}
       <div className="card-base p-6 sm:p-8">
-        {/* STEP 1 */}
+        {/* STEP 1: SERVICE CATEGORY */}
         {step === 1 && (
           <div className="space-y-5">
             <div>
@@ -264,7 +279,8 @@ export function BookServicePage() {
                 Step 1: Select a Service Category
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Choose the type of home professional you need.
+                Choose the home service category you need; the professional will inspect and confirm
+                pricing on-site.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -279,6 +295,7 @@ export function BookServicePage() {
                         ...prev,
                         serviceId: srv.id,
                         serviceSubType: '',
+                        customServiceType: '',
                         requestedWorkerId: '',
                       }))
                     }
@@ -294,8 +311,8 @@ export function BookServicePage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className="font-bold text-navy-900 dark:text-white">{srv.name}</p>
-                        <span className="text-xs font-bold text-electric-700 dark:text-electric-300">
-                          Est. {formatCurrency(srv.demoStartingPrice)}
+                        <span className="text-[11px] font-semibold text-electric-700 dark:text-electric-300">
+                          {srv.estimatedDuration}
                         </span>
                       </div>
                       <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
@@ -309,59 +326,95 @@ export function BookServicePage() {
           </div>
         )}
 
-        {/* STEP 2 */}
+        {/* STEP 2: SERVICE TYPE (LIST + OWN TYPING) & PROBLEM DETAILS */}
         {step === 2 && (
           <div className="space-y-5">
             <div>
               <h2 className="text-lg font-bold text-navy-900 dark:text-white">
-                Step 2: Describe Your {selectedService?.name} Issue
+                Step 2: {selectedService?.name} Service Details
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Provide clear details so the professional arrives prepared.
+                Choose from the service list below or type your own specific {selectedService?.name}{' '}
+                request.
               </p>
             </div>
 
+            {/* Selectable List Chips */}
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                Service Type / Common Task
+              <label className="mb-2 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Choose Service Type from List *
               </label>
-              <select
-                value={form.serviceSubType}
-                onChange={(e) => setForm({ ...form, serviceSubType: e.target.value })}
-                className="input-base"
-              >
-                <option value="">General {selectedService?.name} Visit</option>
-                {selectedService?.commonTasks?.map((task) => (
-                  <option key={task} value={task}>
-                    {task}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-wrap gap-2">
+                {(selectedService?.commonTasks || []).map((task) => {
+                  const active = form.serviceSubType === task && !form.customServiceType.trim()
+                  return (
+                    <button
+                      key={task}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          serviceSubType: task,
+                          customServiceType: '',
+                        }))
+                      }
+                      className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'border-electric-600 bg-electric-600 text-white'
+                          : 'border-slate-200 bg-surface-subtle text-navy-800 hover:border-electric-400 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-200'
+                      }`}
+                    >
+                      {task}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
 
+            {/* Or Type Your Own Service Type */}
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                Problem Description *
+                Or Type Your Own Service Type
+              </label>
+              <input
+                type="text"
+                value={form.customServiceType}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    customServiceType: e.target.value,
+                    serviceSubType: e.target.value ? 'Custom' : form.serviceSubType,
+                  })
+                }
+                placeholder={`Type custom ${selectedService?.name || ''} work (e.g. Geyser MCB wiring, New ceiling point)`}
+                className="input-base"
+              />
+            </div>
+
+            {/* Category-Specific Inspection Question */}
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                {selectedService?.inspectionPrompt || 'Describe the Issue'} *
               </label>
               <textarea
                 rows={4}
                 required
                 value={form.problemDescription}
                 onChange={(e) => setForm({ ...form, problemDescription: e.target.value })}
-                placeholder="Describe what is happening, affected rooms/appliances, and any symptoms..."
+                placeholder={`Explain the ${selectedService?.name || 'service'} problem clearly so the technician brings the right tools...`}
                 className="input-base"
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                Additional Requirements (Optional)
+                Additional Notes for Professional (Optional)
               </label>
               <input
                 type="text"
                 value={form.additionalRequirements}
                 onChange={(e) => setForm({ ...form, additionalRequirements: e.target.value })}
-                placeholder="e.g. Bring ladder, 16A switch, call at gate..."
+                placeholder="e.g. Bring ladder, call on arrival"
                 className="input-base"
               />
             </div>
@@ -390,105 +443,102 @@ export function BookServicePage() {
           </div>
         )}
 
-        {/* STEP 3: LOCATION + LIVE GPS */}
+        {/* STEP 3: AUTO-FILL LIVE LOCATION */}
         {step === 3 && (
           <div className="space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-navy-900 dark:text-white">
-                  Step 3: Enter Service Location
+                  Step 3: Service Location
                 </h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Enter your street address and optionally attach live GPS coordinates.
+                  Tap <strong>Auto-Fill with Live GPS</strong> to detect and fill your address
+                  automatically, or type it manually.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={handleUseLiveGps}
+                onClick={handleAutoFillGps}
                 disabled={locating}
-                className="btn-secondary px-3 py-2 text-xs"
+                className="btn-primary px-4 py-2 text-xs"
               >
-                <Navigation className="h-3.5 w-3.5 text-electric-600" />
-                {locating ? 'Detecting GPS...' : 'Use Live GPS Location'}
+                <Navigation className="h-3.5 w-3.5" />
+                {locating ? 'Detecting GPS & Filling...' : 'Auto-Fill with Live GPS'}
               </button>
             </div>
 
-            {form.coords && (
+            {gpsStatus && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
                 <span>
                   <MapPin className="mr-1 inline h-3.5 w-3.5" />
-                  <strong>Live GPS Attached:</strong> {form.coords.lat}, {form.coords.lng}
+                  {gpsStatus}
                 </span>
-                <a
-                  href={`https://www.openstreetmap.org/?mlat=${form.coords.lat}&mlon=${form.coords.lng}#map=16/${form.coords.lat}/${form.coords.lng}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-bold underline"
-                >
-                  Open Map ↗
-                </a>
+                {form.coords && (
+                  <a
+                    href={`https://www.openstreetmap.org/?mlat=${form.coords.lat}&mlon=${form.coords.lng}#map=16/${form.coords.lat}/${form.coords.lng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold underline"
+                  >
+                    Open Map ↗
+                  </a>
+                )}
               </div>
             )}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                  House / Flat / Building Name *
+                  Door No / House / Building Name *
                 </label>
                 <input
                   type="text"
                   required
                   value={form.building}
                   onChange={(e) => setForm({ ...form, building: e.target.value })}
-                  placeholder="e.g. Oakwood Residency, Flat 402"
+                  placeholder="Enter door number, house, or apartment name"
                   className="input-base"
                 />
               </div>
 
               <div className="sm:col-span-2">
                 <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                  Street / Cross Road *
+                  Street / Road Name *
                 </label>
                 <input
                   type="text"
                   required
                   value={form.street}
                   onChange={(e) => setForm({ ...form, street: e.target.value })}
-                  placeholder="e.g. 12th Main Road"
+                  placeholder="Enter street or main road name"
                   className="input-base"
                 />
               </div>
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                  Service Area / Locality *
+                  Proper Area / Locality *
                 </label>
                 <input
                   type="text"
-                  list="booking-areas"
                   required
                   value={form.area}
                   onChange={(e) => setForm({ ...form, area: e.target.value })}
-                  placeholder="Type your locality"
+                  placeholder="Type your area or locality"
                   className="input-base"
                 />
-                <datalist id="booking-areas">
-                  {DEMO_SERVICE_AREAS.map((area) => (
-                    <option key={area} value={area} />
-                  ))}
-                </datalist>
               </div>
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                  City *
+                  City / Town *
                 </label>
                 <input
                   type="text"
                   required
                   value={form.city}
                   onChange={(e) => setForm({ ...form, city: e.target.value })}
-                  placeholder="e.g. Chennai / Bengaluru"
+                  placeholder="Type your city or town"
                   className="input-base"
                 />
               </div>
@@ -503,20 +553,20 @@ export function BookServicePage() {
                   required
                   value={form.pinCode}
                   onChange={(e) => setForm({ ...form, pinCode: e.target.value.replace(/\D/g, '') })}
-                  placeholder="600001"
+                  placeholder="6-digit PIN code"
                   className="input-base"
                 />
               </div>
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                  Additional Directions (Optional)
+                  Landmark / Directions (Optional)
                 </label>
                 <input
                   type="text"
                   value={form.directions}
                   onChange={(e) => setForm({ ...form, directions: e.target.value })}
-                  placeholder="Landmark or gate instructions"
+                  placeholder="Nearby landmark or gate instructions"
                   className="input-base"
                 />
               </div>
@@ -598,7 +648,7 @@ export function BookServicePage() {
           </div>
         )}
 
-        {/* STEP 5 */}
+        {/* STEP 5: CHOOSE WORKER (NO HARDCODED AMOUNT) */}
         {step === 5 && (
           <div className="space-y-5">
             <div>
@@ -606,7 +656,7 @@ export function BookServicePage() {
                 Step 5: Choose Your {selectedService?.name} Professional
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Select a specific online professional or send to all available pros nearby.
+                Select an online professional or broadcast to all matching pros nearby.
               </p>
             </div>
 
@@ -632,8 +682,8 @@ export function BookServicePage() {
                   </p>
                 </div>
               </div>
-              <span className="text-sm font-extrabold text-navy-900 dark:text-white">
-                Est. {formatCurrency(selectedService?.demoStartingPrice)}
+              <span className="text-xs font-bold text-electric-700 dark:text-electric-300">
+                On-Site Quote
               </span>
             </button>
 
@@ -673,10 +723,12 @@ export function BookServicePage() {
                       </div>
                     </div>
                     <div className="text-left sm:text-right">
-                      <p className="text-base font-extrabold text-navy-900 dark:text-white">
-                        {formatCurrency(worker.estimatedPrice)}
+                      <p className="text-xs font-bold text-electric-700 dark:text-electric-300">
+                        Quote on Inspection
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">Est. charge</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Direct call after accept
+                      </p>
                     </div>
                   </button>
                 )
@@ -685,7 +737,7 @@ export function BookServicePage() {
           </div>
         )}
 
-        {/* STEP 6 */}
+        {/* STEP 6: SUMMARY (NO FIXED AMOUNT) */}
         {step === 6 && (
           <div className="space-y-6">
             <div>
@@ -693,21 +745,19 @@ export function BookServicePage() {
                 Step 6: Review Booking Summary
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Verify your details and estimated charges before confirming.
+                Verify your service details, location, and schedule before confirming.
               </p>
             </div>
 
             <div className="grid gap-4 rounded-2xl border border-slate-200 bg-surface-subtle p-5 dark:border-navy-700 dark:bg-navy-950 sm:grid-cols-2">
               <div>
-                <p className="text-xs font-bold uppercase text-slate-400">Service</p>
+                <p className="text-xs font-bold uppercase text-slate-400">Service &amp; Type</p>
                 <p className="mt-1 font-bold text-navy-900 dark:text-white">
                   {selectedService?.name}
                 </p>
-                {form.serviceSubType && (
-                  <p className="text-xs text-electric-700 dark:text-electric-300">
-                    {form.serviceSubType}
-                  </p>
-                )}
+                <p className="text-xs font-semibold text-electric-700 dark:text-electric-300">
+                  {resolvedServiceType}
+                </p>
               </div>
               <div>
                 <p className="text-xs font-bold uppercase text-slate-400">Professional</p>
@@ -716,7 +766,7 @@ export function BookServicePage() {
                 </p>
               </div>
               <div className="sm:col-span-2">
-                <p className="text-xs font-bold uppercase text-slate-400">Problem Description</p>
+                <p className="text-xs font-bold uppercase text-slate-400">Issue Description</p>
                 <p className="mt-1 text-sm text-navy-800 dark:text-slate-200">
                   {form.problemDescription}
                 </p>
@@ -737,37 +787,25 @@ export function BookServicePage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 p-5 dark:border-navy-700">
-              <h3 className="text-sm font-bold text-navy-900 dark:text-white">
-                Estimated Cost Breakdown
-              </h3>
-              <div className="mt-3 space-y-2 text-sm">
-                <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                  <span>Estimated Service Charge</span>
-                  <span className="font-semibold text-navy-900 dark:text-white">
-                    {formatCurrency(estimatedServiceCharge)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                  <span>Platform Fee</span>
-                  <span className="font-semibold text-navy-900 dark:text-white">
-                    {formatCurrency(platformFee)}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-extrabold text-navy-900 dark:border-navy-700 dark:text-white">
-                  <span>Estimated Total</span>
-                  <span>{formatCurrency(estimatedTotal)}</span>
+            <div className="rounded-2xl border border-electric-200 bg-electric-50/40 p-5 dark:border-electric-500/30 dark:bg-electric-500/10">
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-electric-600" />
+                <div>
+                  <h3 className="text-sm font-bold text-navy-900 dark:text-white">
+                    Inspection-Based Pricing &amp; Direct Call
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    No fixed amount is charged online. Once a {selectedService?.name} accepts your
+                    booking, their phone number appears on your tracking page so you can call and
+                    confirm the exact work &amp; quote directly.
+                  </p>
                 </div>
               </div>
-              <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <ShieldCheck className="h-4 w-4 text-electric-600" />
-                Pay via Cash or UPI to the service professional after OTP-verified completion.
-              </p>
             </div>
           </div>
         )}
 
-        {/* STEP 7: CONFIRMATION + COMPLETION OTP */}
+        {/* STEP 7: CONFIRMATION */}
         {step === 7 && createdBooking && (
           <div className="py-4 text-center">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
@@ -780,8 +818,8 @@ export function BookServicePage() {
               Booking Request Confirmed!
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-slate-300">
-              Your {createdBooking.serviceName} request is live and visible to nearby available
-              professionals.
+              Your {createdBooking.serviceName} request is live. Once a professional accepts, you
+              will see their phone number to call directly.
             </p>
 
             {createdBooking.completionOtp && (
@@ -813,16 +851,16 @@ export function BookServicePage() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Estimated Total:</span>
-                <span className="font-bold text-navy-900 dark:text-white">
-                  {formatCurrency(createdBooking.estimatedPrice)}
+                <span className="text-slate-500 dark:text-slate-400">Location:</span>
+                <span className="font-semibold text-navy-900 dark:text-white">
+                  {createdBooking.address?.area}, {createdBooking.address?.city}
                 </span>
               </div>
             </div>
 
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <Link to={`/customer/booking/${createdBooking.bookingId}`} className="btn-primary">
-                Track Booking Status
+                Track Booking &amp; Call Pro
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link to="/customer/bookings" className="btn-secondary">

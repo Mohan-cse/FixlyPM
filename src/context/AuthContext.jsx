@@ -239,8 +239,8 @@ export function AuthProvider({ children }) {
         address: {
           building: '',
           street: '',
-          area: 'Indiranagar',
-          city: 'Bengaluru',
+          area: '',
+          city: '',
           pinCode: '',
           directions: '',
         },

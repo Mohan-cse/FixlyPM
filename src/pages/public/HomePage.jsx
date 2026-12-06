@@ -20,11 +20,9 @@ import {
 } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
-import { DEMO_SERVICE_AREAS } from '../../data/services'
 import { SAMPLE_TESTIMONIALS } from '../../data/mockUsers'
 import { SERVICE_NAMES_TA } from '../../i18n/translations'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
-import { formatCurrency } from '../../utils/formatters'
 
 const MotionDiv = motion.div
 
@@ -99,7 +97,7 @@ export function HomePage() {
   const { language, t } = usePreferences()
   const navigate = useNavigate()
 
-  const [locationInput, setLocationInput] = useState('Indiranagar')
+  const [locationInput, setLocationInput] = useState('')
   const [serviceQuery, setServiceQuery] = useState('')
 
   const popularServices = services.filter((s) => s.popular).slice(0, 8)
@@ -156,17 +154,11 @@ export function HomePage() {
                     <MapPin className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-electric-600" />
                     <input
                       id="hero-location"
-                      list="service-areas-list"
                       value={locationInput}
                       onChange={(e) => setLocationInput(e.target.value)}
-                      placeholder="Enter area (e.g. Indiranagar)"
+                      placeholder="Enter your area or city"
                       className="input-base pl-10"
                     />
-                    <datalist id="service-areas-list">
-                      {DEMO_SERVICE_AREAS.map((area) => (
-                        <option key={area} value={area} />
-                      ))}
-                    </datalist>
                   </div>
 
                   <div className="relative sm:col-span-5">
@@ -307,14 +299,14 @@ export function HomePage() {
                   <div className="flex items-center justify-between rounded-xl bg-navy-800 px-4 py-3">
                     <div className="flex items-center gap-3">
                       <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-electric-600 font-bold text-white">
-                        RS
+                        FX
                       </span>
                       <div>
-                        <p className="text-sm font-semibold">Rajesh Sharma • Electrician</p>
-                        <p className="text-xs text-slate-300">4.9★ Rated • Verified Pro</p>
+                        <p className="text-sm font-semibold">Verified Local Professionals</p>
+                        <p className="text-xs text-slate-300">Direct Call &amp; Live GPS Support</p>
                       </div>
                     </div>
-                    <span className="text-xs font-semibold text-electric-300">Starts ₹349</span>
+                    <span className="text-xs font-semibold text-electric-300">On-Site Quote</span>
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-navy-700 bg-navy-950/60 px-4 py-2.5 text-xs text-slate-300">
                     <span>Live Status: Worker On The Way → OTP Verification</span>
@@ -374,10 +366,10 @@ export function HomePage() {
                   <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-navy-800">
                     <div>
                       <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                        {t('startsAt')}
+                        Pricing
                       </p>
-                      <p className="text-base font-extrabold text-navy-900 dark:text-white">
-                        {formatCurrency(service.demoStartingPrice)}
+                      <p className="text-xs font-bold text-navy-900 dark:text-white">
+                        Confirmed by Pro
                       </p>
                     </div>
                     <Link
@@ -558,12 +550,12 @@ export function HomePage() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-xl bg-navy-900 p-4">
-                      <p className="text-xs text-slate-400">Monthly Earnings</p>
-                      <p className="mt-1 text-xl font-extrabold text-white">₹28,450</p>
+                      <p className="text-xs text-slate-400">Direct Customer Calls</p>
+                      <p className="mt-1 text-base font-extrabold text-white">One-Tap Call</p>
                     </div>
                     <div className="rounded-xl bg-navy-900 p-4">
-                      <p className="text-xs text-slate-400">Customer Rating</p>
-                      <p className="mt-1 text-xl font-extrabold text-amber-400">4.9 ★</p>
+                      <p className="text-xs text-slate-400">Job Verification</p>
+                      <p className="mt-1 text-base font-extrabold text-amber-400">OTP Secured</p>
                     </div>
                   </div>
                 </div>

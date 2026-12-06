@@ -2,7 +2,6 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, Star, MapPin, Briefcase, CheckCircle2, CalendarPlus } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
-import { formatCurrency } from '../../utils/formatters'
 
 export function WorkerProfilePage() {
   const { id } = useParams()
@@ -76,13 +75,11 @@ export function WorkerProfilePage() {
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-surface-subtle p-4 text-left dark:border-navy-700 dark:bg-navy-950 sm:text-right">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Estimated Service Charge
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pricing</p>
+            <p className="mt-0.5 text-base font-extrabold text-navy-900 dark:text-white">
+              Confirmed on Inspection
             </p>
-            <p className="mt-0.5 text-2xl font-extrabold text-navy-900 dark:text-white">
-              {formatCurrency(worker.estimatedPrice)}
-            </p>
-            <p className="text-[11px] text-slate-400">Starting service fee</p>
+            <p className="text-[11px] text-slate-400">Direct discussion with pro</p>
             <Link
               to={`/customer/book-service?service=${worker.serviceId}&worker=${worker.id}`}
               className="btn-primary mt-3 w-full text-xs"

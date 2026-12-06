@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Search, Clock, ArrowRight, CheckCircle2, X, Users } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
-import { formatCurrency } from '../../utils/formatters'
 
 export function CustomerServicesPage() {
   const { services, workers } = useBooking()
@@ -35,8 +34,8 @@ export function CustomerServicesPage() {
             Home Services Directory
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Browse all {services.length} FixlyPM home service categories with transparent starting
-            estimates.
+            Browse all {services.length} FixlyPM home service categories. Service charges are quoted
+            by the professional after inspecting your issue.
           </p>
         </div>
         <Link to="/customer/book-service" className="btn-primary shrink-0">
@@ -129,10 +128,10 @@ export function CustomerServicesPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        Starting Estimate
+                        Pricing
                       </p>
-                      <p className="text-lg font-extrabold text-navy-900 dark:text-white">
-                        {formatCurrency(srv.demoStartingPrice)}
+                      <p className="text-xs font-extrabold text-navy-900 dark:text-white">
+                        On-Site Quote
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -172,7 +171,7 @@ export function CustomerServicesPage() {
                     {selectedService.name}
                   </h2>
                   <p className="text-xs font-semibold text-electric-600 dark:text-electric-400">
-                    Starting Price: {formatCurrency(selectedService.demoStartingPrice)}
+                    Duration: {selectedService.estimatedDuration} • Price quoted on inspection
                   </p>
                 </div>
               </div>

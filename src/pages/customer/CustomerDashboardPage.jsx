@@ -18,7 +18,7 @@ import { SERVICE_NAMES_TA } from '../../i18n/translations'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
-import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters'
+import { formatDate, formatDateTime } from '../../utils/formatters'
 
 export function CustomerDashboardPage() {
   const { currentUser } = useAuth()
@@ -124,7 +124,7 @@ export function CustomerDashboardPage() {
                   {activeBooking.scheduledTime}
                 </span>
                 <span className="font-bold text-navy-900 dark:text-white">
-                  Est. {formatCurrency(activeBooking.estimatedPrice)}
+                  On-Site Quote
                 </span>
                 {activeBooking.completionOtp && (
                   <span className="rounded-lg bg-white px-2 py-0.5 font-mono font-bold text-electric-700 dark:bg-navy-900 dark:text-electric-300">
@@ -235,7 +235,7 @@ export function CustomerDashboardPage() {
                   {displayName}
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  Est. {formatCurrency(service.demoStartingPrice)}
+                  {service.estimatedDuration}
                 </p>
               </Link>
             )
@@ -284,7 +284,7 @@ export function CustomerDashboardPage() {
                   {worker.sampleRating} ({worker.sampleCompletedJobs} jobs)
                 </span>
                 <span className="font-bold text-navy-900 dark:text-white">
-                  Est. {formatCurrency(worker.estimatedPrice)}
+                  {worker.serviceArea || 'Available'}
                 </span>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2">
@@ -331,7 +331,7 @@ export function CustomerDashboardPage() {
                   <th className="pb-3 font-semibold">Booking ID</th>
                   <th className="pb-3 font-semibold">Service</th>
                   <th className="pb-3 font-semibold">Scheduled</th>
-                  <th className="pb-3 font-semibold">Est. Total</th>
+                  <th className="pb-3 font-semibold">Area</th>
                   <th className="pb-3 font-semibold">Status</th>
                   <th className="pb-3 font-semibold text-right">Action</th>
                 </tr>
@@ -352,7 +352,7 @@ export function CustomerDashboardPage() {
                       {formatDate(booking.scheduledDate)} • {booking.scheduledTime}
                     </td>
                     <td className="py-3 font-semibold text-navy-900 dark:text-white">
-                      {formatCurrency(booking.estimatedPrice)}
+                      {booking.address?.area || '—'}
                     </td>
                     <td className="py-3">
                       <StatusBadge status={booking.bookingStatus} />

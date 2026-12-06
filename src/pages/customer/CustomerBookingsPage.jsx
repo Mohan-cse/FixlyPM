@@ -4,7 +4,7 @@ import { Calendar, Clock, MapPin, ArrowRight, Plus, KeyRound } from 'lucide-reac
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
-import { formatCurrency, formatDate, getTodayInputDate } from '../../utils/formatters'
+import { formatDate, getTodayInputDate } from '../../utils/formatters'
 
 const TABS = [
   { id: 'active', label: 'Active' },
@@ -141,9 +141,9 @@ export function CustomerBookingsPage() {
 
                 <div className="flex flex-row items-center justify-between gap-4 border-t border-slate-100 pt-3 dark:border-navy-800 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                   <div className="text-left sm:text-right">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Est. Total</p>
-                    <p className="text-lg font-extrabold text-navy-900 dark:text-white">
-                      {formatCurrency(booking.estimatedPrice)}
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Pricing</p>
+                    <p className="text-xs font-extrabold text-navy-900 dark:text-white">
+                      Inspection Quote
                     </p>
                   </div>
                   <Link

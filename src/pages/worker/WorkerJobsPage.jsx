@@ -4,7 +4,7 @@ import { Calendar, Clock, MapPin, ArrowRight } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
-import { formatCurrency, formatDate, getTodayInputDate } from '../../utils/formatters'
+import { formatDate, getTodayInputDate } from '../../utils/formatters'
 
 const JOB_TABS = [
   { id: 'accepted', label: 'Accepted' },
@@ -135,9 +135,9 @@ export function WorkerJobsPage() {
 
                 <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-3 dark:border-navy-800 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                   <div className="text-left sm:text-right">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Service Pay</p>
-                    <p className="text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
-                      {formatCurrency(job.estimatedServiceCharge)}
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Pricing</p>
+                    <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
+                      On-Site Quote
                     </p>
                   </div>
                   {activeTab !== 'rejected' && (

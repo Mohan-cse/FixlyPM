@@ -10,7 +10,7 @@ create table if not exists public.profiles (
   full_name text not null,
   email text not null,
   mobile text not null default '',
-  address jsonb not null default '{"building":"","street":"","area":"Indiranagar","city":"Bengaluru","pinCode":"","directions":""}'::jsonb,
+  address jsonb not null default '{"building":"","street":"","area":"","city":"","pinCode":"","directions":""}'::jsonb,
   created_at timestamptz not null default now()
 );
 
@@ -61,8 +61,8 @@ create table if not exists public.worker_profiles (
   service_id text not null references public.services(id),
   profession text not null,
   experience_years integer not null default 1,
-  service_area text not null default 'Indiranagar',
-  city text not null default 'Bengaluru',
+  service_area text not null default '',
+  city text not null default '',
   description text not null default '',
   skills text[] not null default '{}',
   estimated_price integer not null default 349,
@@ -84,6 +84,7 @@ create table if not exists public.bookings (
   booking_code text unique not null,
   customer_id uuid not null references public.profiles(id),
   customer_name text not null,
+  customer_mobile text not null default '',
   worker_id uuid references public.worker_profiles(id),
   requested_worker_id uuid references public.worker_profiles(id),
   service_id text not null references public.services(id),
@@ -109,6 +110,7 @@ create table if not exists public.bookings (
 alter table public.bookings add column if not exists image_attachment_name text not null default '';
 alter table public.bookings add column if not exists rejected_by_worker_ids uuid[] not null default '{}';
 alter table public.bookings add column if not exists completion_otp text not null default '';
+alter table public.bookings add column if not exists customer_mobile text not null default '';
 
 -- 5. REVIEWS TABLE
 create table if not exists public.reviews (
@@ -178,7 +180,7 @@ begin
       ),
       coalesce(nullif(new.raw_user_meta_data->>'profession', ''), 'Home Service Professional'),
       coalesce((new.raw_user_meta_data->>'experience_years')::int, 1),
-      coalesce(nullif(new.raw_user_meta_data->>'service_area', ''), 'Chennai'),
+      coalesce(nullif(new.raw_user_meta_data->>'service_area', ''), ''),
       coalesce(new.raw_user_meta_data->>'description', ''),
       array[coalesce(nullif(new.raw_user_meta_data->>'profession', ''), 'Home Service')],
       true
@@ -306,7 +308,15 @@ alter table public.notifications enable row level security;
 -- Profiles
 drop policy if exists "Read profiles" on public.profiles;
 create policy "Read profiles" on public.profiles for select
-  using (auth.uid() = id or public.is_admin() or role = 'worker');
+  using (
+    auth.uid() = id
+    or public.is_admin()
+    or role = 'worker'
+    or exists (
+      select 1 from public.bookings b
+      where b.customer_id = profiles.id and b.worker_id = auth.uid()
+    )
+  );
 
 drop policy if exists "Update own profile" on public.profiles;
 create policy "Update own profile" on public.profiles for update

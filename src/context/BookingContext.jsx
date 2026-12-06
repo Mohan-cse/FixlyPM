@@ -224,8 +224,8 @@ export function BookingProvider({ children }) {
         ? workers.find((w) => w.id === payload.requestedWorkerId)
         : null
 
-      const serviceCharge = requestedWorker?.estimatedPrice || service?.demoStartingPrice || 299
-      const platformFee = 49
+      const serviceCharge = 0
+      const platformFee = 0
       const bookingCode = generateDemoId('FXP')
       const completionOtp = String(Math.floor(1000 + Math.random() * 9000))
       const nowIso = new Date().toISOString()
@@ -247,6 +247,7 @@ export function BookingProvider({ children }) {
             booking_code: bookingCode,
             customer_id: payload.customerId,
             customer_name: payload.customerName,
+            customer_mobile: payload.customerMobile || '',
             requested_worker_id: requestedWorker ? requestedWorker.id : null,
             service_id: payload.serviceId,
             service_name: service?.name || payload.serviceName || 'Home Service',
@@ -279,6 +280,7 @@ export function BookingProvider({ children }) {
         bookingId: bookingCode,
         customerId: payload.customerId,
         customerName: payload.customerName,
+        customerMobile: payload.customerMobile || '',
         workerId: null,
         requestedWorkerId: requestedWorker ? requestedWorker.id : null,
         serviceId: payload.serviceId,
