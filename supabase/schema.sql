@@ -533,6 +533,31 @@ begin
 end;
 $$;
 
--- Enable Realtime
-alter publication supabase_realtime add table public.bookings;
-alter publication supabase_realtime add table public.notifications;
+-- Explicit table & function grants for anon / authenticated roles
+grant usage on schema public to anon, authenticated;
+
+grant select on public.services, public.worker_profiles, public.reviews, public.profiles to anon, authenticated;
+grant insert, update, delete on public.services to authenticated;
+grant insert, update on public.profiles, public.worker_profiles to authenticated;
+grant select, insert on public.bookings to authenticated;
+grant insert on public.reviews to authenticated;
+grant select, update on public.notifications to authenticated;
+
+grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.accept_booking(uuid) to authenticated;
+grant execute on function public.reject_booking(uuid) to authenticated;
+grant execute on function public.advance_booking_status(uuid, text) to authenticated;
+grant execute on function public.cancel_booking(uuid, text) to authenticated;
+
+-- Enable Realtime safely (idempotent)
+do $$
+begin
+  alter publication supabase_realtime add table public.bookings;
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.notifications;
+exception when duplicate_object then null;
+end $$;
