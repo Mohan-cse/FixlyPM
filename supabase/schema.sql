@@ -39,6 +39,8 @@ create table if not exists public.services (
   common_tasks text[] not null default '{}'
 );
 
+alter table public.services add column if not exists common_tasks text[] not null default '{}';
+
 insert into public.services (id, name, short_description, full_description, demo_starting_price, estimated_duration, icon_name, popular, common_tasks)
 values
   ('electrician', 'Electrician', 'Wiring fixes, MCB/switchboard repairs, ceiling fans, lighting and power socket installation.', 'Licensed-style electrical services covering circuit troubleshooting, switchboard replacement, inverter hookups, fan installation, and safety checks.', 299, '45 - 90 mins', 'Zap', true, array['Switch & socket repair', 'Ceiling fan installation', 'MCB & fuse check', 'LED lighting setup']),
@@ -51,7 +53,7 @@ values
   ('pest-control', 'Pest Control', 'Cockroach gel treatment, ant barrier spray, termite inspection and general home protection.', 'Targeted odorless gel and spray treatments for kitchens, bathrooms, and utility areas to manage common household pests.', 699, '60 - 90 mins', 'Bug', true, array['Kitchen cockroach treatment', 'Ant & silverfish control', 'Termite inspection', 'Bedbug spot check']),
   ('ro-purifier', 'RO Water Purifier', 'Filter & membrane replacement, TDS testing, pump pressure check and purifier servicing.', 'Scheduled and emergency water purifier servicing including sediment/carbon filter swaps, RO membrane checks, and TDS calibration.', 349, '45 - 60 mins', 'GlassWater', false, array['Complete filter kit service', 'TDS level testing', 'Booster pump check', 'Leakage & pipe fix']),
   ('home-maintenance', 'Home Maintenance', 'Curtain rods, TV wall mounts, mirror hanging, waterproofing patches and general handyman tasks.', 'Versatile handyman support for everyday household fixes, drilling, mounting hardware, sealant application, and preventive checkups.', 299, '45 - 90 mins', 'Home', false, array['Curtain rod & blind mount', 'TV bracket installation', 'Silicone gap sealing', 'General handyman hour'])
-on conflict (id) do nothing;
+on conflict (id) do update set common_tasks = excluded.common_tasks;
 
 -- 3. WORKER PROFILES TABLE
 create table if not exists public.worker_profiles (
@@ -71,6 +73,8 @@ create table if not exists public.worker_profiles (
   review_count integer not null default 0,
   completed_jobs integer not null default 0
 );
+
+alter table public.worker_profiles add column if not exists avatar_bg text not null default 'bg-electric-600';
 
 -- 4. BOOKINGS TABLE
 create table if not exists public.bookings (
@@ -100,6 +104,9 @@ create table if not exists public.bookings (
   created_at timestamptz not null default now()
 );
 
+alter table public.bookings add column if not exists image_attachment_name text not null default '';
+alter table public.bookings add column if not exists rejected_by_worker_ids uuid[] not null default '{}';
+
 -- 5. REVIEWS TABLE
 create table if not exists public.reviews (
   id uuid primary key default gen_random_uuid(),
@@ -112,6 +119,8 @@ create table if not exists public.reviews (
   created_at timestamptz not null default now()
 );
 
+alter table public.reviews add column if not exists customer_name text not null default 'Customer';
+
 -- 6. NOTIFICATIONS TABLE
 create table if not exists public.notifications (
   id uuid primary key default gen_random_uuid(),
@@ -123,6 +132,9 @@ create table if not exists public.notifications (
   read boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+alter table public.notifications add column if not exists recipient_role text not null default 'customer';
+alter table public.notifications add column if not exists booking_code text;
 
 -- =============================================================================
 -- TRIGGERS: User onboarding, role protection & automatic notifications/ratings
