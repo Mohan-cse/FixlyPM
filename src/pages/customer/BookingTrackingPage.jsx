@@ -60,8 +60,12 @@ export function BookingTrackingPage() {
   const canCancel = CANCELLABLE_STATUSES.includes(booking.bookingStatus)
   const currentStageIndex = TIMELINE_STAGES.indexOf(booking.bookingStatus)
 
-  const handleCancel = () => {
-    const res = cancelBooking(booking.bookingId, currentUser.id, 'Cancelled by customer from tracking view')
+  const handleCancel = async () => {
+    const res = await cancelBooking(
+      booking.bookingId,
+      currentUser.id,
+      'Cancelled by customer from tracking view'
+    )
     if (res.ok) {
       setConfirmCancel(false)
       setFeedback('Booking has been cancelled.')

@@ -65,8 +65,8 @@ export function WorkerJobDetailPage() {
   const isPendingUnassigned = job.bookingStatus === 'Pending' && !job.workerId
   const isAssignedToMe = job.workerId === currentUser?.id
 
-  const handleAccept = () => {
-    const res = acceptBooking(job.bookingId, currentUser.id)
+  const handleAccept = async () => {
+    const res = await acceptBooking(job.bookingId, currentUser.id)
     setFeedback(
       res.ok
         ? { type: 'success', text: 'Job accepted! You can now start travelling.' }
@@ -74,8 +74,8 @@ export function WorkerJobDetailPage() {
     )
   }
 
-  const handleStepAction = (nextStatus) => {
-    const res = advanceBookingStatus(job.bookingId, currentUser.id, nextStatus)
+  const handleStepAction = async (nextStatus) => {
+    const res = await advanceBookingStatus(job.bookingId, currentUser.id, nextStatus)
     setFeedback(
       res.ok
         ? { type: 'success', text: `Job status updated to "${nextStatus}". Customer notified.` }

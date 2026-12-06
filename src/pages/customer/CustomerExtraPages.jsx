@@ -315,14 +315,14 @@ export function CustomerReviewsPage() {
   const pendingReviews = completedBookings.filter((b) => !b.review)
   const submittedReviews = completedBookings.filter((b) => Boolean(b.review))
 
-  const handleReviewSubmit = (bookingId) => {
+  const handleReviewSubmit = async (bookingId) => {
     const rating = ratings[bookingId] || 5
     const comment = comments[bookingId] || ''
     if (comment.trim().length < 5) {
       setFeedback('Please write at least a short comment (5+ characters) before submitting.')
       return
     }
-    const res = submitReview(bookingId, currentUser.id, { rating, comment })
+    const res = await submitReview(bookingId, currentUser.id, { rating, comment })
     if (res.ok) {
       setFeedback(`Review submitted for booking ${bookingId}! Worker sample rating updated.`)
     } else {

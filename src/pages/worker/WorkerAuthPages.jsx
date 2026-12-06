@@ -16,21 +16,24 @@ import { DEMO_SERVICE_AREAS } from '../../data/services'
 import { FixlyLogo } from '../../components/common/FixlyLogo'
 
 export function WorkerLoginPage() {
-  const { loginWorker, loginAsDemoWorker } = useAuth()
+  const { loginWorker, loginAsDemoWorker, isSupabaseConfigured } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   const from = location.state?.from?.pathname || '/worker/dashboard'
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    const res = loginWorker({ identifier, password })
+    setSubmitting(true)
+    const res = await loginWorker({ identifier, password })
+    setSubmitting(false)
     if (!res.ok) {
       setError(res.error)
       return
@@ -66,8 +69,17 @@ export function WorkerLoginPage() {
           <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-navy-700 bg-navy-800/80 p-3.5 text-xs text-slate-300">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-electric-400" />
             <span>
-              <strong>Demo Auth Notice:</strong> Frontend-only demo login. No real passwords are
-              stored in LocalStorage.
+              {isSupabaseConfigured ? (
+                <>
+                  <strong>Supabase Live Auth:</strong> Sign in with your registered worker email and
+                  password.
+                </>
+              ) : (
+                <>
+                  <strong>Demo Auth Notice:</strong> Frontend-only demo login. No real passwords
+                  are stored in LocalStorage.
+                </>
+              )}
             </span>
           </div>
 
@@ -119,26 +131,30 @@ export function WorkerLoginPage() {
               </div>
             </div>
 
-            <button type="submit" className="btn-primary w-full py-2.5">
-              Login to Worker Portal
+            <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
+              {submitting ? 'Signing In...' : 'Login to Worker Portal'}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
-          <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-navy-800" />
-            <span className="text-xs font-medium text-slate-400">OR QUICK DEMO</span>
-            <div className="h-px flex-1 bg-navy-800" />
-          </div>
+          {!isSupabaseConfigured && (
+            <>
+              <div className="my-5 flex items-center gap-3">
+                <div className="h-px flex-1 bg-navy-800" />
+                <span className="text-xs font-medium text-slate-400">OR QUICK DEMO</span>
+                <div className="h-px flex-1 bg-navy-800" />
+              </div>
 
-          <button
-            type="button"
-            onClick={handleDemoWorker}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-navy-700 bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy-700"
-          >
-            <Briefcase className="h-4 w-4 text-electric-400" />
-            One-Click Demo Worker (Rajesh • Electrician)
-          </button>
+              <button
+                type="button"
+                onClick={handleDemoWorker}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-navy-700 bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy-700"
+              >
+                <Briefcase className="h-4 w-4 text-electric-400" />
+                One-Click Demo Worker (Rajesh • Electrician)
+              </button>
+            </>
+          )}
 
           <div className="mt-5 flex items-center justify-between text-xs text-slate-400">
             <Link to="/customer/login" className="hover:text-white">
@@ -155,7 +171,7 @@ export function WorkerLoginPage() {
 }
 
 export function WorkerRegisterPage() {
-  const { registerWorker } = useAuth()
+  const { registerWorker, isSupabaseConfigured } = useAuth()
   const { services } = useBooking()
   const navigate = useNavigate()
 
@@ -172,6 +188,7 @@ export function WorkerRegisterPage() {
     description: '',
   })
   const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -184,7 +201,7 @@ export function WorkerRegisterPage() {
     }))
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
 
@@ -213,24 +230,34 @@ export function WorkerRegisterPage() {
       return
     }
 
-    const res = registerWorker({
+    setSubmitting(true)
+    const res = await registerWorker({
       fullName: form.fullName,
       email: form.email,
       mobile: form.mobile,
+      password: form.password,
       serviceId: form.serviceId,
       profession: form.profession,
       experienceYears: form.experienceYears,
       serviceArea: form.serviceArea,
       description: form.description,
     })
+    setSubmitting(false)
 
     if (!res.ok) {
       setError(res.error)
       return
     }
 
+    if (res.requiresEmailConfirm) {
+      setSuccess(res.message)
+      return
+    }
+
     setSuccess(
-      'Demo worker onboarding complete! Assigned "Demo Verified (Sample)" status. Redirecting...'
+      isSupabaseConfigured
+        ? 'Worker profile created in Supabase! Redirecting...'
+        : 'Demo worker onboarding complete! Assigned "Demo Verified (Sample)" status. Redirecting...'
     )
     setTimeout(() => navigate('/worker/dashboard', { replace: true }), 800)
   }
@@ -430,8 +457,12 @@ export function WorkerRegisterPage() {
             </div>
 
             <div className="pt-2 sm:col-span-2">
-              <button type="submit" className="btn-primary w-full py-3">
-                Complete Worker Onboarding (Demo)
+              <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
+                {submitting
+                  ? 'Creating Worker Account...'
+                  : isSupabaseConfigured
+                    ? 'Complete Worker Onboarding'
+                    : 'Complete Worker Onboarding (Demo)'}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

@@ -18,17 +18,20 @@ import { StatusBadge } from '../../components/common/StatusBadge'
 import { formatCurrency, formatDate } from '../../utils/formatters'
 
 export function AdminLoginPage() {
-  const { loginAdminDemo } = useAuth()
+  const { loginAdminDemo, isSupabaseConfigured } = useAuth()
   const navigate = useNavigate()
 
-  const [email, setEmail] = useState('admin@fixlypm.demo')
-  const [passcode, setPasscode] = useState('fixly-admin-demo')
+  const [email, setEmail] = useState(isSupabaseConfigured ? '' : 'admin@fixlypm.demo')
+  const [passcode, setPasscode] = useState(isSupabaseConfigured ? '' : 'fixly-admin-demo')
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    const res = loginAdminDemo({ email, passcode })
+    setSubmitting(true)
+    const res = await loginAdminDemo({ email, passcode })
+    setSubmitting(false)
     if (!res.ok) {
       setError(res.error)
       return
@@ -82,9 +85,9 @@ export function AdminLoginPage() {
                 className="input-base"
               />
             </div>
-            <button type="submit" className="btn-navy w-full">
+            <button type="submit" disabled={submitting} className="btn-navy w-full">
               <Shield className="h-4 w-4" />
-              Open Demo Admin Console
+              {submitting ? 'Signing In...' : isSupabaseConfigured ? 'Open Admin Console' : 'Open Demo Admin Console'}
             </button>
           </form>
         </div>

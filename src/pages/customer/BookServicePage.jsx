@@ -42,6 +42,7 @@ export function BookServicePage() {
   const preselectedArea = searchParams.get('area') || currentUser?.address?.area || 'Indiranagar'
 
   const [step, setStep] = useState(preselectedServiceId ? 2 : 1)
+  const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [createdBooking, setCreatedBooking] = useState(null)
 
@@ -140,33 +141,41 @@ export function BookServicePage() {
     setStep((prev) => Math.max(prev - 1, 1))
   }
 
-  const handleConfirmBooking = () => {
-    const booking = createBooking({
-      customerId: currentUser.id,
-      customerName: currentUser.name,
-      serviceId: form.serviceId,
-      serviceName: selectedService?.name,
-      problemDescription: form.serviceSubType
-        ? `[${form.serviceSubType}] ${form.problemDescription.trim()}`
-        : form.problemDescription.trim(),
-      additionalRequirements: form.additionalRequirements.trim(),
-      imageAttachmentName: form.imageAttachmentName,
-      address: {
-        building: form.building.trim(),
-        street: form.street.trim(),
-        area: form.area.trim(),
-        city: form.city.trim(),
-        pinCode: form.pinCode.trim(),
-        directions: form.directions.trim(),
-      },
-      scheduledDate: form.isAsap ? getTodayInputDate() : form.scheduledDate,
-      scheduledTime: form.isAsap ? 'ASAP (Demo Priority Slot)' : form.scheduledTime,
-      isAsap: form.isAsap,
-      requestedWorkerId: form.requestedWorkerId || null,
-    })
+  const handleConfirmBooking = async () => {
+    setError('')
+    setSubmitting(true)
+    try {
+      const booking = await createBooking({
+        customerId: currentUser.id,
+        customerName: currentUser.name,
+        serviceId: form.serviceId,
+        serviceName: selectedService?.name,
+        problemDescription: form.serviceSubType
+          ? `[${form.serviceSubType}] ${form.problemDescription.trim()}`
+          : form.problemDescription.trim(),
+        additionalRequirements: form.additionalRequirements.trim(),
+        imageAttachmentName: form.imageAttachmentName,
+        address: {
+          building: form.building.trim(),
+          street: form.street.trim(),
+          area: form.area.trim(),
+          city: form.city.trim(),
+          pinCode: form.pinCode.trim(),
+          directions: form.directions.trim(),
+        },
+        scheduledDate: form.isAsap ? getTodayInputDate() : form.scheduledDate,
+        scheduledTime: form.isAsap ? 'ASAP (Demo Priority Slot)' : form.scheduledTime,
+        isAsap: form.isAsap,
+        requestedWorkerId: form.requestedWorkerId || null,
+      })
 
-    setCreatedBooking(booking)
-    setStep(7)
+      setCreatedBooking(booking)
+      setStep(7)
+    } catch (err) {
+      setError(err.message || 'Could not create booking. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -755,8 +764,13 @@ export function BookServicePage() {
                 <ArrowRight className="h-4 w-4" />
               </button>
             ) : (
-              <button type="button" onClick={handleConfirmBooking} className="btn-primary px-6">
-                Confirm Demo Booking
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleConfirmBooking}
+                className="btn-primary px-6"
+              >
+                {submitting ? 'Confirming...' : 'Confirm Booking'}
                 <CheckCircle2 className="h-4 w-4" />
               </button>
             )}

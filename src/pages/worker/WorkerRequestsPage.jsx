@@ -33,8 +33,8 @@ export function WorkerRequestsPage() {
       )
     : []
 
-  const handleAccept = (bookingId) => {
-    const res = acceptBooking(bookingId, currentUser.id)
+  const handleAccept = async (bookingId) => {
+    const res = await acceptBooking(bookingId, currentUser.id)
     if (res.ok) {
       setSelectedRequest(null)
       setFeedback({
@@ -49,8 +49,8 @@ export function WorkerRequestsPage() {
     }
   }
 
-  const handleReject = (bookingId) => {
-    rejectBooking(bookingId, currentUser.id)
+  const handleReject = async (bookingId) => {
+    await rejectBooking(bookingId, currentUser.id)
     setSelectedRequest(null)
     setFeedback({
       type: 'info',

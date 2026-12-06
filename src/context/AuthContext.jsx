@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
 import { readStorage, writeStorage, removeStorage, generateDemoId } from '../utils/storage'
 import { useBooking } from './BookingContext'
+import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { mapCustomerRow, mapWorkerRow } from '../lib/supabaseMappers'
 
 const AuthContext = createContext(null)
 
@@ -21,9 +23,15 @@ export function AuthProvider({ children }) {
     updateWorkerProfile,
   } = useBooking()
 
-  const [session, setSession] = useState(() => readStorage('session', null))
+  const [session, setSession] = useState(() =>
+    isSupabaseConfigured ? null : readStorage('session', null)
+  )
+  const [supabaseProfile, setSupabaseProfile] = useState(null)
+  const [supabaseRole, setSupabaseRole] = useState(null)
+  const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
 
   useEffect(() => {
+    if (isSupabaseConfigured) return
     if (session) {
       writeStorage('session', session)
     } else {
@@ -31,7 +39,94 @@ export function AuthProvider({ children }) {
     }
   }, [session])
 
+  const loadSupabaseProfile = useCallback(async (authUser) => {
+    if (!authUser || !supabase) {
+      setSupabaseProfile(null)
+      setSupabaseRole(null)
+      setAuthLoading(false)
+      return null
+    }
+
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .single()
+
+    if (error || !profile) {
+      setSupabaseProfile(null)
+      setSupabaseRole(null)
+      setAuthLoading(false)
+      return null
+    }
+
+    if (profile.role === 'worker') {
+      const { data: wrk } = await supabase
+        .from('worker_profiles')
+        .select('*, profiles(full_name, email, mobile)')
+        .eq('id', authUser.id)
+        .single()
+      const mappedWorker = wrk
+        ? mapWorkerRow(wrk)
+        : {
+            id: profile.id,
+            name: profile.full_name,
+            email: profile.email,
+            mobile: profile.mobile,
+            profession: 'Service Professional',
+            isOnline: true,
+          }
+      setSupabaseProfile(mappedWorker)
+      setSupabaseRole('worker')
+      setAuthLoading(false)
+      return { user: mappedWorker, role: 'worker' }
+    }
+
+    if (profile.role === 'admin') {
+      const adminObj = {
+        id: profile.id,
+        name: profile.full_name,
+        email: profile.email,
+        role: 'admin',
+      }
+      setSupabaseProfile(adminObj)
+      setSupabaseRole('admin')
+      setAuthLoading(false)
+      return { user: adminObj, role: 'admin' }
+    }
+
+    const mappedCustomer = mapCustomerRow(profile)
+    setSupabaseProfile(mappedCustomer)
+    setSupabaseRole('customer')
+    setAuthLoading(false)
+    return { user: mappedCustomer, role: 'customer' }
+  }, [])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return
+
+    supabase.auth.getSession().then(({ data }) => {
+      loadSupabaseProfile(data?.session?.user || null)
+    })
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, supaSession) => {
+      loadSupabaseProfile(supaSession?.user || null)
+    })
+
+    return () => {
+      listener?.subscription?.unsubscribe()
+    }
+  }, [loadSupabaseProfile])
+
   const currentUser = useMemo(() => {
+    if (isSupabaseConfigured) {
+      if (supabaseRole === 'worker' && supabaseProfile) {
+        const liveWorker = workers.find((w) => w.id === supabaseProfile.id)
+        return liveWorker || supabaseProfile
+      }
+      return supabaseProfile
+    }
+
     if (!session) return null
     if (session.role === 'customer') {
       return customers.find((c) => c.id === session.userId) || null
@@ -43,15 +138,45 @@ export function AuthProvider({ children }) {
       return DEMO_ADMIN
     }
     return null
-  }, [session, customers, workers])
+  }, [session, customers, workers, supabaseProfile, supabaseRole])
 
-  const userRole = currentUser ? session?.role : null
+  const userRole = isSupabaseConfigured ? supabaseRole : currentUser ? session?.role : null
 
   const loginCustomer = useCallback(
-    ({ identifier, password, rememberMe = true }) => {
+    async ({ identifier, password, rememberMe = true }) => {
       const cleanId = identifier.trim().toLowerCase()
       if (!cleanId || !password || password.length < 6) {
-        return { ok: false, error: 'Please enter a valid email/mobile and password (min 6 characters).' }
+        return {
+          ok: false,
+          error: 'Please enter a valid email and password (min 6 characters).',
+        }
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        if (!cleanId.includes('@')) {
+          return {
+            ok: false,
+            error: 'Please sign in with your registered email address.',
+          }
+        }
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanId,
+          password,
+        })
+        if (error) return { ok: false, error: error.message }
+
+        const loaded = await loadSupabaseProfile(data.user)
+        if (!loaded) {
+          return { ok: false, error: 'Profile not found. Please contact support.' }
+        }
+        if (loaded.role !== 'customer') {
+          await supabase.auth.signOut()
+          return {
+            ok: false,
+            error: `This account is registered as "${loaded.role}". Please use the ${loaded.role} login page.`,
+          }
+        }
+        return { ok: true, user: loaded.user }
       }
 
       const found = customers.find(
@@ -60,20 +185,46 @@ export function AuthProvider({ children }) {
       if (!found) {
         return {
           ok: false,
-          error: 'No demo customer found with that email or mobile. Try the Demo Customer Sign-In or register.',
+          error:
+            'No demo customer found with that email or mobile. Try the Demo Customer Sign-In or register.',
         }
       }
 
       setSession({ userId: found.id, role: 'customer', rememberMe, demoSession: true })
       return { ok: true, user: found }
     },
-    [customers]
+    [customers, loadSupabaseProfile]
   )
 
   const registerCustomer = useCallback(
-    ({ fullName, email, mobile }) => {
+    async ({ fullName, email, mobile, password }) => {
       const cleanEmail = email.trim().toLowerCase()
       const cleanMobile = mobile.trim()
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              role: 'customer',
+              full_name: fullName.trim(),
+              mobile: cleanMobile,
+            },
+          },
+        })
+        if (error) return { ok: false, error: error.message }
+        if (!data.session) {
+          return {
+            ok: true,
+            requiresEmailConfirm: true,
+            message: 'Account created! Please check your email inbox to confirm before signing in.',
+          }
+        }
+        const loaded = await loadSupabaseProfile(data.user)
+        return { ok: true, user: loaded?.user }
+      }
+
       const exists = customers.some(
         (c) => c.email.toLowerCase() === cleanEmail || c.mobile === cleanMobile
       )
@@ -101,14 +252,44 @@ export function AuthProvider({ children }) {
       setSession({ userId: newCustomer.id, role: 'customer', rememberMe: true, demoSession: true })
       return { ok: true, user: newCustomer }
     },
-    [customers, registerCustomerProfile]
+    [customers, registerCustomerProfile, loadSupabaseProfile]
   )
 
   const loginWorker = useCallback(
-    ({ identifier, password }) => {
+    async ({ identifier, password }) => {
       const cleanId = identifier.trim().toLowerCase()
       if (!cleanId || !password || password.length < 6) {
-        return { ok: false, error: 'Please enter a valid email/mobile and password (min 6 characters).' }
+        return {
+          ok: false,
+          error: 'Please enter a valid email and password (min 6 characters).',
+        }
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        if (!cleanId.includes('@')) {
+          return {
+            ok: false,
+            error: 'Please sign in with your registered email address.',
+          }
+        }
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanId,
+          password,
+        })
+        if (error) return { ok: false, error: error.message }
+
+        const loaded = await loadSupabaseProfile(data.user)
+        if (!loaded) {
+          return { ok: false, error: 'Worker profile not found.' }
+        }
+        if (loaded.role !== 'worker') {
+          await supabase.auth.signOut()
+          return {
+            ok: false,
+            error: `This account is registered as "${loaded.role}". Please use the ${loaded.role} login page.`,
+          }
+        }
+        return { ok: true, user: loaded.user }
       }
 
       const found = workers.find(
@@ -117,20 +298,62 @@ export function AuthProvider({ children }) {
       if (!found) {
         return {
           ok: false,
-          error: 'No demo worker found with that email or mobile. Try Demo Worker Sign-In or register.',
+          error:
+            'No demo worker found with that email or mobile. Try Demo Worker Sign-In or register.',
         }
       }
 
       setSession({ userId: found.id, role: 'worker', rememberMe: true, demoSession: true })
       return { ok: true, user: found }
     },
-    [workers]
+    [workers, loadSupabaseProfile]
   )
 
   const registerWorker = useCallback(
-    ({ fullName, email, mobile, serviceId, profession, experienceYears, serviceArea, description }) => {
+    async ({
+      fullName,
+      email,
+      mobile,
+      password,
+      serviceId,
+      profession,
+      experienceYears,
+      serviceArea,
+      description,
+    }) => {
       const cleanEmail = email.trim().toLowerCase()
       const cleanMobile = mobile.trim()
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              role: 'worker',
+              full_name: fullName.trim(),
+              mobile: cleanMobile,
+              service_id: serviceId,
+              profession: profession.trim(),
+              experience_years: Number(experienceYears) || 1,
+              service_area: serviceArea.trim(),
+              description: description.trim(),
+            },
+          },
+        })
+        if (error) return { ok: false, error: error.message }
+        if (!data.session) {
+          return {
+            ok: true,
+            requiresEmailConfirm: true,
+            message:
+              'Worker account created! Please confirm your email from your inbox before signing in.',
+          }
+        }
+        const loaded = await loadSupabaseProfile(data.user)
+        return { ok: true, user: loaded?.user }
+      }
+
       const exists = workers.some(
         (w) => w.email.toLowerCase() === cleanEmail || w.mobile === cleanMobile
       )
@@ -164,10 +387,11 @@ export function AuthProvider({ children }) {
       setSession({ userId: newWorker.id, role: 'worker', rememberMe: true, demoSession: true })
       return { ok: true, user: newWorker }
     },
-    [workers, registerWorkerProfile]
+    [workers, registerWorkerProfile, loadSupabaseProfile]
   )
 
   const loginAsDemoCustomer = useCallback(() => {
+    if (isSupabaseConfigured) return { ok: false }
     const firstCustomer = customers[0]
     if (!firstCustomer) return { ok: false }
     setSession({ userId: firstCustomer.id, role: 'customer', rememberMe: true, demoSession: true })
@@ -176,6 +400,7 @@ export function AuthProvider({ children }) {
 
   const loginAsDemoWorker = useCallback(
     (workerId = null) => {
+      if (isSupabaseConfigured) return { ok: false }
       const target = workerId ? workers.find((w) => w.id === workerId) : workers[0]
       if (!target) return { ok: false }
       setSession({ userId: target.id, role: 'worker', rememberMe: true, demoSession: true })
@@ -184,27 +409,55 @@ export function AuthProvider({ children }) {
     [workers]
   )
 
-  const loginAdminDemo = useCallback(({ email, passcode }) => {
-    if (email.trim().toLowerCase() !== 'admin@fixlypm.demo' || passcode !== 'fixly-admin-demo') {
-      return { ok: false, error: 'Invalid demo admin credentials.' }
-    }
-    setSession({ userId: DEMO_ADMIN.id, role: 'admin', rememberMe: false, demoSession: true })
-    return { ok: true, user: DEMO_ADMIN }
-  }, [])
+  const loginAdminDemo = useCallback(
+    async ({ email, passcode }) => {
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password: passcode,
+        })
+        if (error) return { ok: false, error: error.message }
+        const loaded = await loadSupabaseProfile(data.user)
+        if (!loaded || loaded.role !== 'admin') {
+          await supabase.auth.signOut()
+          return { ok: false, error: 'This account does not have admin privileges.' }
+        }
+        return { ok: true, user: loaded.user }
+      }
+
+      if (email.trim().toLowerCase() !== 'admin@fixlypm.demo' || passcode !== 'fixly-admin-demo') {
+        return { ok: false, error: 'Invalid demo admin credentials.' }
+      }
+      setSession({ userId: DEMO_ADMIN.id, role: 'admin', rememberMe: false, demoSession: true })
+      return { ok: true, user: DEMO_ADMIN }
+    },
+    [loadSupabaseProfile]
+  )
 
   const updateCurrentProfile = useCallback(
-    (updates) => {
+    async (updates) => {
       if (!currentUser || !userRole) return
       if (userRole === 'customer') {
-        updateCustomerProfile(currentUser.id, updates)
+        await updateCustomerProfile(currentUser.id, updates)
+        if (isSupabaseConfigured) {
+          setSupabaseProfile((prev) => (prev ? { ...prev, ...updates } : prev))
+        }
       } else if (userRole === 'worker') {
-        updateWorkerProfile(currentUser.id, updates)
+        await updateWorkerProfile(currentUser.id, updates)
+        if (isSupabaseConfigured) {
+          setSupabaseProfile((prev) => (prev ? { ...prev, ...updates } : prev))
+        }
       }
     },
     [currentUser, userRole, updateCustomerProfile, updateWorkerProfile]
   )
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut()
+      setSupabaseProfile(null)
+      setSupabaseRole(null)
+    }
     setSession(null)
   }, [])
 
@@ -213,6 +466,8 @@ export function AuthProvider({ children }) {
       value={{
         currentUser,
         userRole,
+        authLoading,
+        isSupabaseConfigured,
         isAuthenticated: Boolean(currentUser),
         loginCustomer,
         registerCustomer,

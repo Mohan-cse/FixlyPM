@@ -5,6 +5,13 @@ import { INITIAL_CUSTOMERS, INITIAL_BOOKINGS } from '../data/mockUsers'
 import { readStorage, writeStorage, generateDemoId } from '../utils/storage'
 import { ALLOWED_WORKER_TRANSITIONS, CANCELLABLE_STATUSES } from '../utils/constants'
 import { useNotifications } from './NotificationContext'
+import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import {
+  mapServiceRow,
+  mapWorkerRow,
+  mapCustomerRow,
+  mapBookingRow,
+} from '../lib/supabaseMappers'
 
 const BookingContext = createContext(null)
 
@@ -12,69 +19,201 @@ export function BookingProvider({ children }) {
   const { addNotification } = useNotifications()
 
   const [services, setServices] = useState(() => {
+    if (isSupabaseConfigured) return INITIAL_SERVICES
     const saved = readStorage('services', null)
     return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_SERVICES
   })
 
   const [workers, setWorkers] = useState(() => {
+    if (isSupabaseConfigured) return []
     const saved = readStorage('workers', null)
     return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_WORKERS
   })
 
   const [customers, setCustomers] = useState(() => {
+    if (isSupabaseConfigured) return []
     const saved = readStorage('customers', null)
     return Array.isArray(saved) && saved.length > 0 ? saved : INITIAL_CUSTOMERS
   })
 
   const [bookings, setBookings] = useState(() => {
+    if (isSupabaseConfigured) return []
     const saved = readStorage('bookings', null)
     return Array.isArray(saved) ? saved : INITIAL_BOOKINGS
   })
 
   useEffect(() => {
-    writeStorage('services', services)
+    if (!isSupabaseConfigured) writeStorage('services', services)
   }, [services])
 
   useEffect(() => {
-    writeStorage('workers', workers)
+    if (!isSupabaseConfigured) writeStorage('workers', workers)
   }, [workers])
 
   useEffect(() => {
-    writeStorage('customers', customers)
+    if (!isSupabaseConfigured) writeStorage('customers', customers)
   }, [customers])
 
   useEffect(() => {
-    writeStorage('bookings', bookings)
+    if (!isSupabaseConfigured) writeStorage('bookings', bookings)
   }, [bookings])
+
+  const fetchSupabaseData = useCallback(async (userId) => {
+    if (!isSupabaseConfigured || !supabase) return
+
+    const [servicesRes, workersRes, reviewsRes] = await Promise.all([
+      supabase.from('services').select('*').order('name'),
+      supabase.from('worker_profiles').select('*, profiles(full_name, email, mobile)'),
+      supabase.from('reviews').select('*').order('created_at', { ascending: false }),
+    ])
+
+    if (!servicesRes.error && Array.isArray(servicesRes.data) && servicesRes.data.length > 0) {
+      setServices(servicesRes.data.map(mapServiceRow))
+    }
+
+    const reviewsList = !reviewsRes.error && Array.isArray(reviewsRes.data) ? reviewsRes.data : []
+    if (!workersRes.error && Array.isArray(workersRes.data)) {
+      setWorkers(workersRes.data.map((w) => mapWorkerRow(w, reviewsList)))
+    }
+
+    if (!userId) {
+      setBookings([])
+      setCustomers([])
+      return
+    }
+
+    const [bookingsRes, customersRes] = await Promise.all([
+      supabase
+        .from('bookings')
+        .select('*, reviews(*)')
+        .order('created_at', { ascending: false }),
+      supabase.from('profiles').select('*').eq('role', 'customer'),
+    ])
+
+    if (!bookingsRes.error && Array.isArray(bookingsRes.data)) {
+      setBookings(bookingsRes.data.map(mapBookingRow))
+    }
+    if (!customersRes.error && Array.isArray(customersRes.data)) {
+      setCustomers(customersRes.data.map(mapCustomerRow))
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return
+
+    let channel = null
+    let mounted = true
+
+    const setup = async (userId) => {
+      if (!mounted) return
+      await fetchSupabaseData(userId)
+
+      if (channel) {
+        supabase.removeChannel(channel)
+        channel = null
+      }
+
+      channel = supabase
+        .channel('fixlypm-realtime')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
+          fetchSupabaseData(userId)
+        })
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'worker_profiles' },
+          () => {
+            fetchSupabaseData(userId)
+          }
+        )
+        .subscribe()
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      setup(data?.session?.user?.id || null)
+    })
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setup(session?.user?.id || null)
+    })
+
+    return () => {
+      mounted = false
+      authListener?.subscription?.unsubscribe()
+      if (channel) supabase.removeChannel(channel)
+    }
+  }, [fetchSupabaseData])
 
   const registerCustomerProfile = useCallback((profile) => {
     setCustomers((prev) => [profile, ...prev])
   }, [])
 
-  const updateCustomerProfile = useCallback((customerId, updates) => {
+  const updateCustomerProfile = useCallback(async (customerId, updates) => {
     setCustomers((prev) =>
       prev.map((cust) => (cust.id === customerId ? { ...cust, ...updates } : cust))
     )
+    if (isSupabaseConfigured && supabase) {
+      await supabase
+        .from('profiles')
+        .update({
+          full_name: updates.name,
+          mobile: updates.mobile,
+          address: updates.address,
+        })
+        .eq('id', customerId)
+    }
   }, [])
 
   const registerWorkerProfile = useCallback((profile) => {
     setWorkers((prev) => [profile, ...prev])
   }, [])
 
-  const updateWorkerProfile = useCallback((workerId, updates) => {
+  const updateWorkerProfile = useCallback(async (workerId, updates) => {
     setWorkers((prev) =>
       prev.map((wrk) => (wrk.id === workerId ? { ...wrk, ...updates } : wrk))
     )
+    if (isSupabaseConfigured && supabase) {
+      const workerPatch = {}
+      if (updates.profession !== undefined) workerPatch.profession = updates.profession
+      if (updates.experienceYears !== undefined) workerPatch.experience_years = updates.experienceYears
+      if (updates.serviceArea !== undefined) workerPatch.service_area = updates.serviceArea
+      if (updates.skills !== undefined) workerPatch.skills = updates.skills
+      if (updates.estimatedPrice !== undefined) workerPatch.estimated_price = updates.estimatedPrice
+      if (updates.description !== undefined) workerPatch.description = updates.description
+      if (updates.avatarBg !== undefined) workerPatch.avatar_bg = updates.avatarBg
+      if (updates.demoVerified !== undefined) {
+        workerPatch.verification_status = updates.demoVerified ? 'verified' : 'pending'
+      }
+
+      if (Object.keys(workerPatch).length > 0) {
+        await supabase.from('worker_profiles').update(workerPatch).eq('id', workerId)
+      }
+      if (updates.name !== undefined) {
+        await supabase.from('profiles').update({ full_name: updates.name }).eq('id', workerId)
+      }
+    }
   }, [])
 
-  const toggleWorkerAvailability = useCallback((workerId) => {
-    setWorkers((prev) =>
-      prev.map((wrk) => (wrk.id === workerId ? { ...wrk, isOnline: !wrk.isOnline } : wrk))
-    )
-  }, [])
+  const toggleWorkerAvailability = useCallback(
+    async (workerId) => {
+      const target = workers.find((w) => w.id === workerId)
+      const nextOnline = target ? !target.isOnline : true
+
+      setWorkers((prev) =>
+        prev.map((wrk) => (wrk.id === workerId ? { ...wrk, isOnline: nextOnline } : wrk))
+      )
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase
+          .from('worker_profiles')
+          .update({ is_online: nextOnline })
+          .eq('id', workerId)
+      }
+    },
+    [workers]
+  )
 
   const createBooking = useCallback(
-    (payload) => {
+    async (payload) => {
       const service = services.find((s) => s.id === payload.serviceId)
       const requestedWorker = payload.requestedWorkerId
         ? workers.find((w) => w.id === payload.requestedWorkerId)
@@ -82,11 +221,55 @@ export function BookingProvider({ children }) {
 
       const serviceCharge = requestedWorker?.estimatedPrice || service?.demoStartingPrice || 299
       const platformFee = 49
-      const bookingId = generateDemoId('FXP')
+      const bookingCode = generateDemoId('FXP')
       const nowIso = new Date().toISOString()
 
+      const initialHistory = [
+        {
+          status: 'Pending',
+          timestamp: nowIso,
+          note: requestedWorker
+            ? `Booking submitted with preference for ${requestedWorker.name}. Waiting for acceptance.`
+            : 'Booking submitted to nearby available professionals.',
+        },
+      ]
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase
+          .from('bookings')
+          .insert({
+            booking_code: bookingCode,
+            customer_id: payload.customerId,
+            customer_name: payload.customerName,
+            requested_worker_id: requestedWorker ? requestedWorker.id : null,
+            service_id: payload.serviceId,
+            service_name: service?.name || payload.serviceName || 'Home Service',
+            problem_description: payload.problemDescription,
+            additional_requirements: payload.additionalRequirements || '',
+            image_attachment_name: payload.imageAttachmentName || '',
+            address: payload.address,
+            scheduled_date: payload.scheduledDate,
+            scheduled_time: payload.scheduledTime,
+            is_asap: Boolean(payload.isAsap),
+            estimated_service_charge: serviceCharge,
+            platform_fee: platformFee,
+            estimated_price: serviceCharge + platformFee,
+            booking_status: 'Pending',
+            status_history: initialHistory,
+          })
+          .select('*, reviews(*)')
+          .single()
+
+        if (error) {
+          throw new Error(error.message)
+        }
+        const mapped = mapBookingRow(data)
+        setBookings((prev) => [mapped, ...prev.filter((b) => b.bookingId !== mapped.bookingId)])
+        return mapped
+      }
+
       const newBooking = {
-        bookingId,
+        bookingId: bookingCode,
         customerId: payload.customerId,
         customerName: payload.customerName,
         workerId: null,
@@ -105,15 +288,7 @@ export function BookingProvider({ children }) {
         estimatedPrice: serviceCharge + platformFee,
         bookingStatus: 'Pending',
         rejectedByWorkerIds: [],
-        statusHistory: [
-          {
-            status: 'Pending',
-            timestamp: nowIso,
-            note: requestedWorker
-              ? `Booking submitted with preference for ${requestedWorker.name}. Waiting for acceptance.`
-              : 'Booking submitted to nearby available professionals.',
-          },
-        ],
+        statusHistory: initialHistory,
         review: null,
         createdAt: nowIso,
       }
@@ -124,8 +299,8 @@ export function BookingProvider({ children }) {
         recipientRole: 'customer',
         recipientId: payload.customerId,
         title: 'Booking Request Created',
-        message: `Your ${newBooking.serviceName} booking (${bookingId}) is pending confirmation.`,
-        bookingId,
+        message: `Your ${newBooking.serviceName} booking (${bookingCode}) is pending confirmation.`,
+        bookingId: bookingCode,
       })
 
       const targetWorkers = requestedWorker
@@ -137,8 +312,8 @@ export function BookingProvider({ children }) {
           recipientRole: 'worker',
           recipientId: wrk.id,
           title: `New ${newBooking.serviceName} Request`,
-          message: `${bookingId} in ${payload.address.area || 'your service area'} (${payload.scheduledTime}).`,
-          bookingId,
+          message: `${bookingCode} in ${payload.address.area || 'your service area'} (${payload.scheduledTime}).`,
+          bookingId: bookingCode,
         })
       })
 
@@ -148,17 +323,30 @@ export function BookingProvider({ children }) {
   )
 
   const acceptBooking = useCallback(
-    (bookingId, workerId) => {
+    async (bookingId, workerId) => {
+      const existing = bookings.find((b) => b.bookingId === bookingId)
+      if (!existing) {
+        return { ok: false, error: 'Booking not found.' }
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.rpc('accept_booking', {
+          p_booking_id: existing.id,
+        })
+        if (error) {
+          return { ok: false, error: error.message }
+        }
+        const mapped = mapBookingRow(data)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
+        return { ok: true, booking: mapped }
+      }
+
       const worker = workers.find((w) => w.id === workerId)
       if (!worker) return { ok: false, error: 'Worker profile not found.' }
       if (!worker.isOnline) {
         return { ok: false, error: 'Go Online first to accept incoming booking requests.' }
       }
 
-      const existing = bookings.find((b) => b.bookingId === bookingId)
-      if (!existing) {
-        return { ok: false, error: 'Booking not found.' }
-      }
       if (existing.bookingStatus !== 'Pending' || existing.workerId) {
         return {
           ok: false,
@@ -203,31 +391,52 @@ export function BookingProvider({ children }) {
     [bookings, workers, addNotification]
   )
 
-  const rejectBooking = useCallback((bookingId, workerId) => {
-    setBookings((prev) =>
-      prev.map((booking) => {
-        if (booking.bookingId !== bookingId) return booking
-        if (booking.bookingStatus !== 'Pending') return booking
-        const alreadyRejected = booking.rejectedByWorkerIds || []
-        if (alreadyRejected.includes(workerId)) return booking
-        return {
-          ...booking,
-          requestedWorkerId:
-            booking.requestedWorkerId === workerId ? null : booking.requestedWorkerId,
-          rejectedByWorkerIds: [...alreadyRejected, workerId],
-        }
-      })
-    )
-    return { ok: true }
-  }, [])
+  const rejectBooking = useCallback(
+    async (bookingId, workerId) => {
+      const existing = bookings.find((b) => b.bookingId === bookingId)
+      if (isSupabaseConfigured && supabase && existing?.id) {
+        await supabase.rpc('reject_booking', { p_booking_id: existing.id })
+      }
+      setBookings((prev) =>
+        prev.map((booking) => {
+          if (booking.bookingId !== bookingId) return booking
+          if (booking.bookingStatus !== 'Pending') return booking
+          const alreadyRejected = booking.rejectedByWorkerIds || []
+          if (alreadyRejected.includes(workerId)) return booking
+          return {
+            ...booking,
+            requestedWorkerId:
+              booking.requestedWorkerId === workerId ? null : booking.requestedWorkerId,
+            rejectedByWorkerIds: [...alreadyRejected, workerId],
+          }
+        })
+      )
+      return { ok: true }
+    },
+    [bookings]
+  )
 
   const advanceBookingStatus = useCallback(
-    (bookingId, workerId, targetStatus) => {
-      const worker = workers.find((w) => w.id === workerId)
+    async (bookingId, workerId, targetStatus) => {
       const existing = bookings.find((b) => b.bookingId === bookingId)
       if (!existing) {
         return { ok: false, error: 'Booking not found.' }
       }
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.rpc('advance_booking_status', {
+          p_booking_id: existing.id,
+          p_next_status: targetStatus,
+        })
+        if (error) {
+          return { ok: false, error: error.message }
+        }
+        const mapped = mapBookingRow(data)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
+        return { ok: true, booking: mapped }
+      }
+
+      const worker = workers.find((w) => w.id === workerId)
       if (existing.workerId !== workerId) {
         return { ok: false, error: 'You are not assigned to this booking.' }
       }
@@ -289,11 +498,25 @@ export function BookingProvider({ children }) {
   )
 
   const cancelBooking = useCallback(
-    (bookingId, customerId, reason = 'Cancelled by customer') => {
+    async (bookingId, customerId, reason = 'Cancelled by customer') => {
       const existing = bookings.find((b) => b.bookingId === bookingId)
       if (!existing) {
         return { ok: false, error: 'Booking not found.' }
       }
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.rpc('cancel_booking', {
+          p_booking_id: existing.id,
+          p_reason: reason,
+        })
+        if (error) {
+          return { ok: false, error: error.message }
+        }
+        const mapped = mapBookingRow(data)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
+        return { ok: true, booking: mapped }
+      }
+
       if (existing.customerId !== customerId) {
         return { ok: false, error: 'Unauthorized to cancel this booking.' }
       }
@@ -338,7 +561,7 @@ export function BookingProvider({ children }) {
   )
 
   const submitReview = useCallback(
-    (bookingId, customerId, { rating, comment }) => {
+    async (bookingId, customerId, { rating, comment }) => {
       const existing = bookings.find((b) => b.bookingId === bookingId)
       if (!existing) {
         return { ok: false, error: 'Booking not found.' }
@@ -351,6 +574,34 @@ export function BookingProvider({ children }) {
       }
       if (existing.review) {
         return { ok: false, error: 'You have already submitted a review for this booking.' }
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        const customer = customers.find((c) => c.id === customerId)
+        const { data, error } = await supabase
+          .from('reviews')
+          .insert({
+            booking_id: existing.id,
+            customer_id: customerId,
+            customer_name: customer?.name || existing.customerName || 'Customer',
+            worker_id: existing.workerId,
+            rating: Number(rating),
+            comment: comment.trim(),
+          })
+          .select()
+          .single()
+
+        if (error) {
+          return { ok: false, error: error.message }
+        }
+        const reviewObj = {
+          rating: Number(data.rating),
+          comment: data.comment,
+          createdAt: data.created_at,
+        }
+        const updated = { ...existing, review: reviewObj }
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? updated : b)))
+        return { ok: true, booking: updated, review: reviewObj }
       }
 
       const reviewObj = {
@@ -397,7 +648,7 @@ export function BookingProvider({ children }) {
     [bookings, customers]
   )
 
-  const addServiceCategory = useCallback((serviceData) => {
+  const addServiceCategory = useCallback(async (serviceData) => {
     const id = serviceData.name
       .toLowerCase()
       .trim()
@@ -414,11 +665,27 @@ export function BookingProvider({ children }) {
       popular: Boolean(serviceData.popular),
       commonTasks: ['General inspection', 'Standard service'],
     }
+
+    if (isSupabaseConfigured && supabase) {
+      await supabase.from('services').insert({
+        id: newService.id,
+        name: newService.name,
+        short_description: newService.shortDescription,
+        full_description: newService.fullDescription,
+        demo_starting_price: newService.demoStartingPrice,
+        estimated_duration: newService.estimatedDuration,
+        icon_name: newService.iconName,
+        popular: newService.popular,
+        common_tasks: newService.commonTasks,
+      })
+    }
+
     setServices((prev) => [...prev, newService])
     return newService
   }, [])
 
   const resetDemoData = useCallback(() => {
+    if (isSupabaseConfigured) return
     setServices(INITIAL_SERVICES)
     setWorkers(INITIAL_WORKERS)
     setCustomers(INITIAL_CUSTOMERS)
