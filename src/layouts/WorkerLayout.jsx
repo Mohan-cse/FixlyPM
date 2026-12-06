@@ -14,16 +14,26 @@ import {
   Power,
 } from 'lucide-react'
 import { FixlyLogo } from '../components/common/FixlyLogo'
+import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitcher'
 import { useAuth } from '../context/AuthContext'
 import { useBooking } from '../context/BookingContext'
 import { useNotifications } from '../context/NotificationContext'
+import { usePreferences } from '../context/PreferencesContext'
 
 export function WorkerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const { currentUser, logout } = useAuth()
   const { bookings, toggleWorkerAvailability } = useBooking()
   const { getNotificationsForUser } = useNotifications()
+  const { t } = usePreferences()
   const navigate = useNavigate()
+
+  const workerServiceIds =
+    currentUser?.serviceIds && currentUser.serviceIds.length > 0
+      ? currentUser.serviceIds
+      : currentUser?.serviceId
+        ? [currentUser.serviceId]
+        : []
 
   const pendingMatchingCount = currentUser?.isOnline
     ? bookings.filter(
@@ -32,7 +42,7 @@ export function WorkerLayout() {
           !b.workerId &&
           !(b.rejectedByWorkerIds || []).includes(currentUser.id) &&
           (b.requestedWorkerId === currentUser.id ||
-            (!b.requestedWorkerId && b.serviceId === currentUser.serviceId))
+            (!b.requestedWorkerId && workerServiceIds.includes(b.serviceId)))
       ).length
     : 0
 
@@ -41,24 +51,24 @@ export function WorkerLayout() {
     : 0
 
   const navItems = [
-    { to: '/worker/dashboard', label: 'Overview', icon: LayoutDashboard },
-    { to: '/worker/requests', label: 'Job Requests', icon: Inbox, badge: pendingMatchingCount },
-    { to: '/worker/jobs', label: 'My Jobs', icon: Briefcase },
-    { to: '/worker/earnings', label: 'Earnings (Demo)', icon: IndianRupee },
-    { to: '/worker/notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
-    { to: '/worker/profile', label: 'Pro Profile', icon: UserCheck },
-    { to: '/worker/settings', label: 'Settings', icon: Settings },
+    { to: '/worker/dashboard', label: t('overview'), icon: LayoutDashboard },
+    { to: '/worker/requests', label: t('jobRequests'), icon: Inbox, badge: pendingMatchingCount },
+    { to: '/worker/jobs', label: t('myJobs'), icon: Briefcase },
+    { to: '/worker/earnings', label: t('earnings'), icon: IndianRupee },
+    { to: '/worker/notifications', label: t('notifications'), icon: Bell, badge: unreadCount },
+    { to: '/worker/profile', label: t('proProfile'), icon: UserCheck },
+    { to: '/worker/settings', label: t('settings'), icon: Settings },
   ]
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    await logout()
     navigate('/worker/login', { replace: true })
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-100 text-navy-900">
+    <div className="flex min-h-screen bg-slate-100 text-navy-900 dark:bg-navy-950 dark:text-slate-100">
       {/* Dark Navy Service-Provider Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-navy-950 text-slate-200 lg:flex">
+      <aside className="hidden w-64 shrink-0 flex-col bg-navy-950 text-slate-200 dark:border-r dark:border-navy-800 lg:flex">
         <div className="flex h-16 items-center border-b border-navy-800 px-5">
           <Link to="/">
             <FixlyLogo size="sm" darkText={false} />
@@ -67,7 +77,7 @@ export function WorkerLayout() {
 
         <div className="border-b border-navy-800 px-5 py-4">
           <span className="inline-flex rounded-full bg-electric-600/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-electric-300">
-            Worker Dispatch Console
+            {t('workerConsole')}
           </span>
           <p className="mt-1.5 truncate text-sm font-bold text-white">{currentUser?.name}</p>
           <p className="truncate text-xs text-slate-400">
@@ -111,7 +121,7 @@ export function WorkerLayout() {
             className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-red-400 transition-colors hover:bg-navy-900"
           >
             <LogOut className="h-4 w-4" />
-            Logout
+            {t('logout')}
           </button>
         </div>
       </aside>
@@ -168,7 +178,7 @@ export function WorkerLayout() {
                 className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-red-400 hover:bg-navy-900"
               >
                 <LogOut className="h-4 w-4" />
-                Logout
+                {t('logout')}
               </button>
             </div>
           </aside>
@@ -177,39 +187,44 @@ export function WorkerLayout() {
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 dark:border-navy-800 dark:bg-navy-900 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl border border-slate-200 p-2 text-navy-800 hover:bg-surface-muted lg:hidden"
+              className="rounded-xl border border-slate-200 p-2 text-navy-800 hover:bg-surface-muted dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800 lg:hidden"
               aria-label="Open worker menu"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div>
-              <p className="text-xs font-medium text-slate-500">Professional Console</p>
-              <p className="text-sm font-bold text-navy-900">{currentUser?.profession}</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                {t('workerConsole')}
+              </p>
+              <p className="text-sm font-bold text-navy-900 dark:text-white">
+                {currentUser?.profession}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <ThemeLanguageSwitcher />
             <button
               type="button"
               onClick={() => currentUser && toggleWorkerAvailability(currentUser.id)}
               className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
                 currentUser?.isOnline
-                  ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                  : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                  ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300'
+                  : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-navy-800 dark:text-slate-300'
               }`}
             >
               <Power className="h-3.5 w-3.5" />
-              {currentUser?.isOnline ? 'Online (Accepting)' : 'Offline'}
+              {currentUser?.isOnline ? t('onlineAccepting') : t('offline')}
             </button>
 
             <Link
               to="/worker/notifications"
-              className="relative rounded-xl border border-slate-200 p-2 text-navy-700 hover:bg-surface-muted"
+              className="relative rounded-xl border border-slate-200 p-2 text-navy-700 hover:bg-surface-muted dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
               aria-label="Worker Notifications"
             >
               <Bell className="h-5 w-5" />

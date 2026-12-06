@@ -13,16 +13,18 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
+import { usePreferences } from '../../context/PreferencesContext'
 import { FixlyLogo } from '../../components/common/FixlyLogo'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { formatCurrency, formatDate } from '../../utils/formatters'
 
 export function AdminLoginPage() {
   const { loginAdminDemo, isSupabaseConfigured } = useAuth()
+  const { theme } = usePreferences()
   const navigate = useNavigate()
 
-  const [email, setEmail] = useState(isSupabaseConfigured ? '' : 'admin@fixlypm.demo')
-  const [passcode, setPasscode] = useState(isSupabaseConfigured ? '' : 'fixly-admin-demo')
+  const [email, setEmail] = useState('')
+  const [passcode, setPasscode] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
@@ -40,21 +42,23 @@ export function AdminLoginPage() {
   }
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center bg-surface-subtle px-4 py-12">
+    <div className="flex min-h-[80vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">
-            <FixlyLogo size="lg" />
+            <FixlyLogo size="lg" darkText={theme !== 'dark'} />
           </Link>
-          <h1 className="mt-4 text-2xl font-extrabold text-navy-900">Admin Demo Access</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Separate demo administrator sign-in to inspect mock platform metrics.
+          <h1 className="mt-4 text-2xl font-extrabold text-navy-900 dark:text-white">
+            Admin Console Access
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Sign in with your administrator credentials to manage FixlyPM operations.
           </p>
         </div>
 
         <div className="card-base p-6 sm:p-8">
           {error && (
-            <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+            <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0" />
               {error}
             </div>
@@ -62,32 +66,34 @@ export function AdminLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800">
-                Demo Admin Email
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Admin Email
               </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                placeholder="admin@fixlypm.com"
                 className="input-base"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800">
-                Demo Passcode
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Password
               </label>
               <input
                 type="password"
                 required
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
+                placeholder="Enter password"
                 className="input-base"
               />
             </div>
             <button type="submit" disabled={submitting} className="btn-navy w-full">
               <Shield className="h-4 w-4" />
-              {submitting ? 'Signing In...' : isSupabaseConfigured ? 'Open Admin Console' : 'Open Demo Admin Console'}
+              {submitting ? 'Signing In...' : isSupabaseConfigured ? 'Open Admin Console' : 'Sign In to Admin'}
             </button>
           </form>
         </div>
@@ -119,20 +125,22 @@ export function AdminDashboardPage() {
     (b) => !['Completed', 'Cancelled'].includes(b.bookingStatus)
   ).length
 
-  const handleAddService = (e) => {
+  const handleAddService = async (e) => {
     e.preventDefault()
     if (!newService.name.trim() || !newService.shortDescription.trim()) return
-    addServiceCategory(newService)
-    setServiceMsg(`Added "${newService.name.trim()}" to demo service categories.`)
+    await addServiceCategory(newService)
+    setServiceMsg(`Added "${newService.name.trim()}" to service categories.`)
     setNewService({ name: '', shortDescription: '', demoStartingPrice: '399' })
   }
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-extrabold text-navy-900">FixlyPM Admin Overview (Mock Data)</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Centralized view of demo customers, workers, bookings, and service categories.
+        <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">
+          FixlyPM Operations Overview
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Centralized view of customers, workers, bookings, and service categories.
         </p>
       </div>
 
@@ -140,28 +148,36 @@ export function AdminDashboardPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card-base p-5">
           <Users className="h-5 w-5 text-electric-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">{customers.length}</p>
-          <p className="text-xs font-medium text-slate-500">Total Customers</p>
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {customers.length}
+          </p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Customers</p>
         </div>
         <div className="card-base p-5">
           <Briefcase className="h-5 w-5 text-electric-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">{workers.length}</p>
-          <p className="text-xs font-medium text-slate-500">Total Workers</p>
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {workers.length}
+          </p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Workers</p>
         </div>
         <div className="card-base p-5">
-          <ClipboardList className="h-5 w-5 text-navy-800" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">{bookings.length}</p>
-          <p className="text-xs font-medium text-slate-500">Total Bookings</p>
+          <ClipboardList className="h-5 w-5 text-navy-800 dark:text-electric-400" />
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {bookings.length}
+          </p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Bookings</p>
         </div>
         <div className="card-base p-5">
           <Activity className="h-5 w-5 text-emerald-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">{activeBookingsCount}</p>
-          <p className="text-xs font-medium text-slate-500">Active Bookings</p>
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {activeBookingsCount}
+          </p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Active Bookings</p>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-navy-800">
         {[
           { id: 'bookings', label: `Bookings (${bookings.length})` },
           { id: 'workers', label: `Workers (${workers.length})` },
@@ -174,8 +190,8 @@ export function AdminDashboardPage() {
             onClick={() => setTab(item.id)}
             className={`rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
               tab === item.id
-                ? 'bg-navy-900 text-white'
-                : 'bg-white text-slate-600 hover:bg-surface-muted'
+                ? 'bg-navy-900 text-white dark:bg-electric-600'
+                : 'bg-white text-slate-600 hover:bg-surface-muted dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800'
             }`}
           >
             {item.label}
@@ -188,7 +204,7 @@ export function AdminDashboardPage() {
         <div className="card-base overflow-x-auto p-6">
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-navy-700 dark:text-slate-400">
                 <th className="pb-3 font-semibold">Booking ID</th>
                 <th className="pb-3 font-semibold">Service</th>
                 <th className="pb-3 font-semibold">Customer</th>
@@ -197,16 +213,20 @@ export function AdminDashboardPage() {
                 <th className="pb-3 font-semibold">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
               {bookings.map((b) => (
                 <tr key={b.bookingId}>
-                  <td className="py-3 font-mono text-xs font-bold text-navy-900">{b.bookingId}</td>
-                  <td className="py-3 font-semibold text-navy-900">{b.serviceName}</td>
-                  <td className="py-3 text-slate-600">{b.customerName}</td>
-                  <td className="py-3 text-xs text-slate-500">
+                  <td className="py-3 font-mono text-xs font-bold text-navy-900 dark:text-white">
+                    {b.bookingId}
+                  </td>
+                  <td className="py-3 font-semibold text-navy-900 dark:text-white">
+                    {b.serviceName}
+                  </td>
+                  <td className="py-3 text-slate-600 dark:text-slate-300">{b.customerName}</td>
+                  <td className="py-3 text-xs text-slate-500 dark:text-slate-400">
                     {b.address?.area} • {formatDate(b.scheduledDate)}
                   </td>
-                  <td className="py-3 font-bold text-navy-900">
+                  <td className="py-3 font-bold text-navy-900 dark:text-white">
                     {formatCurrency(b.estimatedPrice)}
                   </td>
                   <td className="py-3">
@@ -224,36 +244,38 @@ export function AdminDashboardPage() {
         <div className="card-base overflow-x-auto p-6">
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-navy-700 dark:text-slate-400">
                 <th className="pb-3 font-semibold">Worker</th>
                 <th className="pb-3 font-semibold">Profession</th>
-                <th className="pb-3 font-semibold">Area</th>
+                <th className="pb-3 font-semibold">Location</th>
                 <th className="pb-3 font-semibold">Status</th>
-                <th className="pb-3 font-semibold">Demo Verification</th>
+                <th className="pb-3 font-semibold">Verification</th>
                 <th className="pb-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
               {workers.map((w) => (
                 <tr key={w.id}>
-                  <td className="py-3 font-bold text-navy-900">{w.name}</td>
-                  <td className="py-3 text-slate-600">{w.profession}</td>
-                  <td className="py-3 text-xs text-slate-500">{w.serviceArea}</td>
+                  <td className="py-3 font-bold text-navy-900 dark:text-white">{w.name}</td>
+                  <td className="py-3 text-slate-600 dark:text-slate-300">{w.profession}</td>
+                  <td className="py-3 text-xs text-slate-500 dark:text-slate-400">
+                    {w.serviceArea}
+                  </td>
                   <td className="py-3">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                         w.isOnline
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
                       }`}
                     >
                       {w.isOnline ? 'Online' : 'Offline'}
                     </span>
                   </td>
-                  <td className="py-3 text-xs font-semibold text-electric-700">
-                    {w.demoVerified ? 'Demo Verified' : 'Unverified'}
+                  <td className="py-3 text-xs font-semibold text-electric-700 dark:text-electric-400">
+                    {w.demoVerified ? 'Verified Pro' : 'Pending'}
                   </td>
-                  <td className="py-3 text-right space-x-2">
+                  <td className="space-x-2 py-3 text-right">
                     <button
                       type="button"
                       onClick={() => toggleWorkerAvailability(w.id)}
@@ -269,7 +291,7 @@ export function AdminDashboardPage() {
                       }
                       className="btn-secondary px-2.5 py-1 text-xs"
                     >
-                      Toggle Badge
+                      Toggle Verified
                     </button>
                   </td>
                 </tr>
@@ -284,7 +306,7 @@ export function AdminDashboardPage() {
         <div className="card-base overflow-x-auto p-6">
           <table className="w-full min-w-[600px] text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-navy-700 dark:text-slate-400">
                 <th className="pb-3 font-semibold">Customer ID</th>
                 <th className="pb-3 font-semibold">Name</th>
                 <th className="pb-3 font-semibold">Email</th>
@@ -292,14 +314,18 @@ export function AdminDashboardPage() {
                 <th className="pb-3 font-semibold">Area</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
               {customers.map((c) => (
                 <tr key={c.id}>
-                  <td className="py-3 font-mono text-xs text-slate-500">{c.id}</td>
-                  <td className="py-3 font-bold text-navy-900">{c.name}</td>
-                  <td className="py-3 text-slate-600">{c.email}</td>
-                  <td className="py-3 text-slate-600">{c.mobile}</td>
-                  <td className="py-3 text-xs text-slate-500">{c.address?.area || '—'}</td>
+                  <td className="py-3 font-mono text-xs text-slate-500 dark:text-slate-400">
+                    {c.id}
+                  </td>
+                  <td className="py-3 font-bold text-navy-900 dark:text-white">{c.name}</td>
+                  <td className="py-3 text-slate-600 dark:text-slate-300">{c.email}</td>
+                  <td className="py-3 text-slate-600 dark:text-slate-300">{c.mobile}</td>
+                  <td className="py-3 text-xs text-slate-500 dark:text-slate-400">
+                    {c.address?.area || '—'}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -311,16 +337,18 @@ export function AdminDashboardPage() {
       {tab === 'services' && (
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="card-base p-6 lg:col-span-5">
-            <h2 className="text-base font-bold text-navy-900">Add Demo Service Category</h2>
+            <h2 className="text-base font-bold text-navy-900 dark:text-white">
+              Add Service Category
+            </h2>
             {serviceMsg && (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">
+              <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 {serviceMsg}
               </div>
             )}
             <form onSubmit={handleAddService} className="mt-4 space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-navy-800">
+                <label className="mb-1 block text-xs font-semibold text-navy-800 dark:text-slate-200">
                   Category Name
                 </label>
                 <input
@@ -333,7 +361,7 @@ export function AdminDashboardPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-navy-800">
+                <label className="mb-1 block text-xs font-semibold text-navy-800 dark:text-slate-200">
                   Short Description
                 </label>
                 <textarea
@@ -347,8 +375,8 @@ export function AdminDashboardPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-navy-800">
-                  Demo Starting Price (₹)
+                <label className="mb-1 block text-xs font-semibold text-navy-800 dark:text-slate-200">
+                  Starting Price (₹)
                 </label>
                 <input
                   type="number"
@@ -369,17 +397,19 @@ export function AdminDashboardPage() {
           </div>
 
           <div className="card-base p-6 lg:col-span-7">
-            <h2 className="text-base font-bold text-navy-900">
+            <h2 className="text-base font-bold text-navy-900 dark:text-white">
               Configured Categories ({services.length})
             </h2>
-            <div className="mt-4 divide-y divide-slate-100">
+            <div className="mt-4 divide-y divide-slate-100 dark:divide-navy-800">
               {services.map((s) => (
                 <div key={s.id} className="flex items-center justify-between py-3 text-sm">
                   <div>
-                    <p className="font-bold text-navy-900">{s.name}</p>
-                    <p className="text-xs text-slate-500">{s.shortDescription}</p>
+                    <p className="font-bold text-navy-900 dark:text-white">{s.name}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {s.shortDescription}
+                    </p>
                   </div>
-                  <span className="shrink-0 font-bold text-electric-700">
+                  <span className="shrink-0 font-bold text-electric-700 dark:text-electric-400">
                     {formatCurrency(s.demoStartingPrice)}
                   </span>
                 </div>

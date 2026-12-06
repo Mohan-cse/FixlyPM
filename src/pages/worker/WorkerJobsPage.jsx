@@ -46,9 +46,9 @@ export function WorkerJobsPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">Job Management</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Manage accepted jobs and update live status milestones as you serve customers.
+          <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">Job Management</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Manage accepted jobs and update status milestones through OTP-verified completion.
           </p>
         </div>
         <Link to="/worker/requests" className="btn-primary text-xs">
@@ -57,7 +57,7 @@ export function WorkerJobsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-navy-800">
         {JOB_TABS.map((tab) => {
           const count = categorized[tab.id]?.length || 0
           return (
@@ -67,14 +67,16 @@ export function WorkerJobsPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
                 activeTab === tab.id
-                  ? 'bg-navy-900 text-white'
-                  : 'bg-white text-slate-600 hover:bg-surface-muted'
+                  ? 'bg-navy-900 text-white dark:bg-electric-600'
+                  : 'bg-white text-slate-600 hover:bg-surface-muted dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800'
               }`}
             >
               {tab.label}
               <span
                 className={`rounded-full px-2 py-0.5 text-xs ${
-                  activeTab === tab.id ? 'bg-electric-600 text-white' : 'bg-slate-100 text-navy-800'
+                  activeTab === tab.id
+                    ? 'bg-electric-600 text-white dark:bg-navy-950'
+                    : 'bg-slate-100 text-navy-800 dark:bg-navy-800 dark:text-slate-200'
                 }`}
               >
                 {count}
@@ -86,8 +88,8 @@ export function WorkerJobsPage() {
 
       {currentList.length === 0 ? (
         <div className="card-base p-10 text-center">
-          <p className="text-base font-bold text-navy-900">No {activeTab} jobs</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="text-base font-bold text-navy-900 dark:text-white">No {activeTab} jobs</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Jobs in this stage will appear here automatically.
           </p>
         </div>
@@ -98,22 +100,24 @@ export function WorkerJobsPage() {
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-electric-600">
+                    <span className="font-mono text-xs font-bold text-electric-600 dark:text-electric-400">
                       {job.bookingId}
                     </span>
                     {activeTab === 'rejected' ? (
-                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700 border border-red-200">
+                      <span className="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
                         Rejected by You
                       </span>
                     ) : (
                       <StatusBadge status={job.bookingStatus} />
                     )}
                   </div>
-                  <h2 className="text-lg font-bold text-navy-900">
+                  <h2 className="text-lg font-bold text-navy-900 dark:text-white">
                     {job.serviceName} • {job.customerName}
                   </h2>
-                  <p className="text-sm text-slate-600">{job.problemDescription}</p>
-                  <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-500">
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    {job.problemDescription}
+                  </p>
+                  <div className="flex flex-wrap gap-4 pt-1 text-xs text-slate-500 dark:text-slate-400">
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5 text-electric-600" />
                       {formatDate(job.scheduledDate)}
@@ -129,10 +133,10 @@ export function WorkerJobsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-3 dark:border-navy-800 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                   <div className="text-left sm:text-right">
-                    <p className="text-[11px] text-slate-500">Est. Service Pay</p>
-                    <p className="text-lg font-extrabold text-emerald-700">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Service Pay</p>
+                    <p className="text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
                       {formatCurrency(job.estimatedServiceCharge)}
                     </p>
                   </div>

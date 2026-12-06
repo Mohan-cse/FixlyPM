@@ -9,34 +9,33 @@
   }
 
   body {
-    background-color: #ffffff;
-    color: #0f172a;
+    @apply bg-surface text-navy-900 transition-colors duration-200 dark:bg-navy-950 dark:text-slate-100;
     overflow-x: hidden;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-electric-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-electric-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-electric-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-electric-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-electric-700 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-electric-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus:ring-offset-navy-900;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-navy-200 bg-white px-5 py-2.5 text-sm font-semibold text-navy-900 shadow-sm transition-all duration-200 hover:border-electric-300 hover:bg-surface-muted focus:outline-none focus:ring-2 focus:ring-electric-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-navy-200 bg-white px-5 py-2.5 text-sm font-semibold text-navy-900 shadow-sm transition-all duration-200 hover:border-electric-300 hover:bg-surface-muted focus:outline-none focus:ring-2 focus:ring-electric-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100 dark:hover:border-electric-500 dark:hover:bg-navy-700 dark:focus:ring-offset-navy-900;
   }
 
   .btn-navy {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-700 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-navy-700 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-electric-600 dark:hover:bg-electric-700;
   }
 
   .card-base {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card transition-all duration-200;
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card transition-all duration-200 dark:border-navy-800 dark:bg-navy-900 dark:text-slate-100;
   }
 
   .card-interactive {
-    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-electric-200 hover:shadow-card-hover;
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-electric-200 hover:shadow-card-hover dark:border-navy-800 dark:bg-navy-900 dark:text-slate-100 dark:hover:border-electric-500/60;
   }
 
   .input-base {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-navy-900 placeholder:text-slate-400 transition-colors focus:border-electric-600 focus:outline-none focus:ring-2 focus:ring-electric-500/20 disabled:bg-slate-50 disabled:text-slate-500;
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-navy-900 placeholder:text-slate-400 transition-colors focus:border-electric-600 focus:outline-none focus:ring-2 focus:ring-electric-500/20 disabled:bg-slate-50 disabled:text-slate-500 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-navy-900;
   }
 }

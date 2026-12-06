@@ -2,7 +2,6 @@ import { useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Search, Star, MapPin, Briefcase, Filter } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
-import { DEMO_SERVICE_AREAS } from '../../data/services'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
 import { formatCurrency } from '../../utils/formatters'
 
@@ -12,7 +11,7 @@ export function WorkerListPage() {
 
   const [query, setQuery] = useState('')
   const [serviceFilter, setServiceFilter] = useState(searchParams.get('service') || 'all')
-  const [areaFilter, setAreaFilter] = useState(searchParams.get('area') || 'all')
+  const [areaFilter, setAreaFilter] = useState(searchParams.get('area') || '')
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
   const [minRating, setMinRating] = useState('0')
   const [sortBy, setSortBy] = useState('rating-desc')
@@ -20,10 +19,16 @@ export function WorkerListPage() {
   const filteredWorkers = useMemo(() => {
     return workers
       .filter((w) => {
-        if (serviceFilter !== 'all' && w.serviceId !== serviceFilter) return false
         if (
-          areaFilter !== 'all' &&
-          w.serviceArea.toLowerCase() !== areaFilter.toLowerCase()
+          serviceFilter !== 'all' &&
+          w.serviceId !== serviceFilter &&
+          !(w.serviceIds || []).includes(serviceFilter)
+        ) {
+          return false
+        }
+        if (
+          areaFilter.trim() &&
+          !w.serviceArea.toLowerCase().includes(areaFilter.trim().toLowerCase())
         ) {
           return false
         }
@@ -54,20 +59,21 @@ export function WorkerListPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">Find Service Professionals</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            All worker profiles, ratings, and job counts below are sample demo data. Availability
-            reflects live worker online/offline toggles.
+          <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">
+            Find Service Professionals
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Browse verified home service specialists by skill, location, availability, and rating.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600">
-          Sample Demo Profiles
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300">
+          Live Availability
         </span>
       </div>
 
       {/* Filters Panel */}
       <div className="card-base p-4">
-        <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           <Filter className="h-3.5 w-3.5 text-electric-600" />
           Filter &amp; Sort Professionals
         </div>
@@ -97,19 +103,14 @@ export function WorkerListPage() {
             ))}
           </select>
 
-          <select
+          <input
+            type="text"
             value={areaFilter}
             onChange={(e) => setAreaFilter(e.target.value)}
+            placeholder="Filter by area / city"
             className="input-base"
             aria-label="Filter by service area"
-          >
-            <option value="all">All Demo Areas</option>
-            {DEMO_SERVICE_AREAS.map((area) => (
-              <option key={area} value={area}>
-                {area}
-              </option>
-            ))}
-          </select>
+          />
 
           <select
             value={availabilityFilter}
@@ -128,16 +129,18 @@ export function WorkerListPage() {
             className="input-base"
             aria-label="Sort workers"
           >
-            <option value="rating-desc">Sort: Highest Sample Rating</option>
+            <option value="rating-desc">Sort: Highest Rating</option>
             <option value="exp-desc">Sort: Most Experienced</option>
             <option value="price-asc">Sort: Price Low to High</option>
             <option value="price-desc">Sort: Price High to Low</option>
           </select>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs dark:border-navy-800">
           <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-600">Minimum Sample Rating:</span>
+            <span className="font-semibold text-slate-600 dark:text-slate-300">
+              Minimum Rating:
+            </span>
             {['0', '4.5', '4.8'].map((val) => (
               <button
                 key={val}
@@ -146,15 +149,15 @@ export function WorkerListPage() {
                 className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
                   minRating === val
                     ? 'bg-electric-600 text-white'
-                    : 'bg-surface-muted text-slate-600 hover:bg-slate-200'
+                    : 'bg-surface-muted text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300'
                 }`}
               >
                 {val === '0' ? 'Any' : `${val}★+`}
               </button>
             ))}
           </div>
-          <span className="font-medium text-slate-500">
-            Showing {filteredWorkers.length} of {workers.length} demo professionals
+          <span className="font-medium text-slate-500 dark:text-slate-400">
+            Showing {filteredWorkers.length} of {workers.length} professionals
           </span>
         </div>
       </div>
@@ -162,16 +165,18 @@ export function WorkerListPage() {
       {/* Worker Cards */}
       {filteredWorkers.length === 0 ? (
         <div className="card-base p-10 text-center">
-          <p className="text-base font-bold text-navy-900">No professionals match your filters</p>
-          <p className="mt-1 text-sm text-slate-500">
-            Try switching to &ldquo;All Demo Areas&rdquo; or &ldquo;All Availability&rdquo;.
+          <p className="text-base font-bold text-navy-900 dark:text-white">
+            No professionals match your filters
+          </p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Try clearing your area filter or selecting All Availability.
           </p>
           <button
             type="button"
             onClick={() => {
               setQuery('')
               setServiceFilter('all')
-              setAreaFilter('all')
+              setAreaFilter('')
               setAvailabilityFilter('all')
               setMinRating('0')
             }}
@@ -189,15 +194,19 @@ export function WorkerListPage() {
                   <div className="flex items-center gap-3">
                     <WorkerAvatar worker={worker} size="md" />
                     <div>
-                      <h2 className="text-base font-bold text-navy-900">{worker.name}</h2>
-                      <p className="text-xs font-medium text-slate-500">{worker.profession}</p>
+                      <h2 className="text-base font-bold text-navy-900 dark:text-white">
+                        {worker.name}
+                      </h2>
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        {worker.profession}
+                      </p>
                     </div>
                   </div>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                       worker.isOnline
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-slate-100 text-slate-600'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                        : 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
                     }`}
                   >
                     {worker.isOnline ? 'Available' : 'Offline'}
@@ -206,32 +215,34 @@ export function WorkerListPage() {
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <DemoVerifiedBadge />
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
                     <Star className="h-3 w-3 fill-current" />
-                    {worker.sampleRating} (Sample)
+                    {worker.sampleRating}
                   </span>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-surface-subtle p-3 text-xs text-slate-600">
+                <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-surface-subtle p-3 text-xs text-slate-600 dark:bg-navy-950 dark:text-slate-300">
                   <div className="flex items-center gap-1.5">
                     <Briefcase className="h-3.5 w-3.5 text-electric-600" />
                     <span>{worker.experienceYears} yrs exp</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5 text-electric-600" />
-                    <span>{worker.serviceArea}</span>
+                    <span className="truncate">{worker.serviceArea}</span>
                   </div>
-                  <div className="col-span-2 text-slate-500">
-                    {worker.sampleCompletedJobs} sample completed jobs
+                  <div className="col-span-2 text-slate-500 dark:text-slate-400">
+                    {worker.sampleCompletedJobs} completed jobs
                   </div>
                 </div>
               </div>
 
-              <div className="mt-5 border-t border-slate-100 pt-4">
+              <div className="mt-5 border-t border-slate-100 pt-4 dark:border-navy-800">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[11px] text-slate-500">Est. Starting Charge</p>
-                    <p className="text-base font-extrabold text-navy-900">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Starting Charge
+                    </p>
+                    <p className="text-base font-extrabold text-navy-900 dark:text-white">
                       {formatCurrency(worker.estimatedPrice)}
                     </p>
                   </div>

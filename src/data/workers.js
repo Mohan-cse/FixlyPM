@@ -2,13 +2,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-101',
     name: 'Rajesh Sharma',
-    email: 'rajesh.worker@fixlypm.demo',
+    email: 'rajesh.sharma@fixlypm.com',
     mobile: '9800011001',
     serviceId: 'electrician',
+    serviceIds: ['electrician', 'home-maintenance'],
     profession: 'Senior Electrician',
     experienceYears: 7,
     serviceArea: 'Indiranagar',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Experienced residential electrician handling MCB boards, inverter wiring, lighting upgrades, and fault diagnostics.',
     skills: ['Circuit Faults', 'MCB Panels', 'Inverter Setup', 'Fan & Light Fitting'],
@@ -22,16 +23,16 @@ export const INITIAL_WORKERS = [
     sampleReviews: [
       {
         id: 'rev-s1',
-        customerName: 'Ananya R. (Sample)',
+        customerName: 'Ananya R.',
         rating: 5,
         comment: 'Quickly diagnosed the tripping MCB and replaced the damaged switch cleanly.',
         date: '2026-11-18',
       },
       {
         id: 'rev-s2',
-        customerName: 'Vikram M. (Sample)',
+        customerName: 'Vikram M.',
         rating: 5,
-        comment: 'Punctual and transparent with the demo estimate before starting work.',
+        comment: 'Punctual and transparent with the price estimate before starting work.',
         date: '2026-11-05',
       },
     ],
@@ -39,13 +40,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-102',
     name: 'Suresh Nair',
-    email: 'suresh.worker@fixlypm.demo',
+    email: 'suresh.nair@fixlypm.com',
     mobile: '9800011002',
     serviceId: 'electrician',
+    serviceIds: ['electrician'],
     profession: 'Electrical Technician',
     experienceYears: 4,
     serviceArea: 'Koramangala',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Focused on neat home electrical repairs, smart switch setup, ceiling fan replacements, and socket rewiring.',
     skills: ['Smart Switches', 'Socket Rewiring', 'Earthing Check', 'LED Fixtures'],
@@ -59,7 +61,7 @@ export const INITIAL_WORKERS = [
     sampleReviews: [
       {
         id: 'rev-s3',
-        customerName: 'Meera K. (Sample)',
+        customerName: 'Meera K.',
         rating: 5,
         comment: 'Installed two ceiling fans and checked wall socket earthing cleanly.',
         date: '2026-11-12',
@@ -69,13 +71,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-103',
     name: 'Mahesh Verma',
-    email: 'mahesh.worker@fixlypm.demo',
+    email: 'mahesh.verma@fixlypm.com',
     mobile: '9800011003',
     serviceId: 'plumber',
+    serviceIds: ['plumber', 'ro-purifier'],
     profession: 'Master Plumber',
     experienceYears: 8,
     serviceArea: 'Indiranagar',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Specialist in concealed leak checks, bathroom mixer replacements, overhead tank valves, and drain clearing.',
     skills: ['Mixer Installation', 'Leak Detection', 'Drain Clearing', 'Flush Tank Repair'],
@@ -89,7 +92,7 @@ export const INITIAL_WORKERS = [
     sampleReviews: [
       {
         id: 'rev-s4',
-        customerName: 'Rohan S. (Sample)',
+        customerName: 'Rohan S.',
         rating: 5,
         comment: 'Fixed a persistent kitchen sink leak in under 40 minutes.',
         date: '2026-11-20',
@@ -99,13 +102,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-104',
     name: 'Deepak Yadav',
-    email: 'deepak.worker@fixlypm.demo',
+    email: 'deepak.yadav@fixlypm.com',
     mobile: '9800011004',
     serviceId: 'plumber',
+    serviceIds: ['plumber'],
     profession: 'Plumbing Specialist',
     experienceYears: 5,
     serviceArea: 'HSR Layout',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Reliable plumber for faucet upgrades, washing machine inlet fittings, and pressure pump connections.',
     skills: ['Faucet Replacement', 'Inlet Valves', 'Washbasin Trap', 'Pipe Sealing'],
@@ -121,13 +125,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-105',
     name: 'Imran Khan',
-    email: 'imran.worker@fixlypm.demo',
+    email: 'imran.khan@fixlypm.com',
     mobile: '9800011005',
     serviceId: 'carpenter',
+    serviceIds: ['carpenter', 'home-maintenance'],
     profession: 'Furniture & Door Carpenter',
     experienceYears: 9,
     serviceArea: 'Koramangala',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Expert in wooden door alignment, mortise locks, modular kitchen hinges, and custom shelf mounting.',
     skills: ['Mortise Locks', 'Hinge Alignment', 'Modular Cabinets', 'Wall Shelving'],
@@ -141,7 +146,7 @@ export const INITIAL_WORKERS = [
     sampleReviews: [
       {
         id: 'rev-s5',
-        customerName: 'Sneha P. (Sample)',
+        customerName: 'Sneha P.',
         rating: 5,
         comment: 'Aligned three swollen wooden doors without damaging the polish.',
         date: '2026-11-16',
@@ -151,15 +156,16 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-106',
     name: 'Arvind Patel',
-    email: 'arvind.worker@fixlypm.demo',
+    email: 'arvind.patel@fixlypm.com',
     mobile: '9800011006',
     serviceId: 'ac-repair',
+    serviceIds: ['ac-repair', 'appliance-repair'],
     profession: 'HVAC & AC Technician',
     experienceYears: 6,
     serviceArea: 'Whitefield',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
-      'Certified-style demo HVAC specialist for inverter split ACs, foam-jet servicing, and cooling diagnostics.',
+      'Certified HVAC specialist for inverter split ACs, foam-jet servicing, and cooling diagnostics.',
     skills: ['Split AC Service', 'Inverter PCB Check', 'Drain Line Flush', 'Thermostat Calibration'],
     estimatedPrice: 549,
     sampleRating: 4.8,
@@ -171,7 +177,7 @@ export const INITIAL_WORKERS = [
     sampleReviews: [
       {
         id: 'rev-s6',
-        customerName: 'Karthik V. (Sample)',
+        customerName: 'Karthik V.',
         rating: 5,
         comment: 'Very clean foam-jet servicing; covered the wall and furniture properly.',
         date: '2026-11-22',
@@ -181,13 +187,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-107',
     name: 'Kavita Deshmukh',
-    email: 'kavita.worker@fixlypm.demo',
+    email: 'kavita.deshmukh@fixlypm.com',
     mobile: '9800011007',
     serviceId: 'cleaning',
+    serviceIds: ['cleaning', 'pest-control'],
     profession: 'Home Cleaning Lead',
     experienceYears: 5,
     serviceArea: 'Jayanagar',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Detail-oriented deep cleaning specialist for kitchens, bathrooms, and upholstery using safe household solutions.',
     skills: ['Kitchen Degreasing', 'Bathroom Descaling', 'Sofa Shampooing', 'Floor Scrubbing'],
@@ -201,7 +208,7 @@ export const INITIAL_WORKERS = [
     sampleReviews: [
       {
         id: 'rev-s7',
-        customerName: 'Neha T. (Sample)',
+        customerName: 'Neha T.',
         rating: 5,
         comment: 'Kitchen tiles and exhaust hood looked spotless after the session.',
         date: '2026-11-25',
@@ -211,13 +218,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-108',
     name: 'Santosh Kulkarni',
-    email: 'santosh.worker@fixlypm.demo',
+    email: 'santosh.kulkarni@fixlypm.com',
     mobile: '9800011008',
     serviceId: 'painting',
+    serviceIds: ['painting'],
     profession: 'Interior Painting Specialist',
     experienceYears: 10,
     serviceArea: 'HSR Layout',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Clean residential wall painting, dampness putty repair, primer coats, and neat masking around woodwork.',
     skills: ['Wall Putty', 'Emulsion Finish', 'Damp Primer', 'Accent Walls'],
@@ -233,13 +241,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-109',
     name: 'Prakash Joshi',
-    email: 'prakash.worker@fixlypm.demo',
+    email: 'prakash.joshi@fixlypm.com',
     mobile: '9800011009',
     serviceId: 'appliance-repair',
+    serviceIds: ['appliance-repair'],
     profession: 'Appliance Repair Technician',
     experienceYears: 7,
     serviceArea: 'Indiranagar',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Diagnoses and repairs front-load washing machines, double-door refrigerators, geysers, and microwaves.',
     skills: ['Washing Machines', 'Refrigerators', 'Water Heaters', 'Microwaves'],
@@ -255,13 +264,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-110',
     name: 'Nikhil Rao',
-    email: 'nikhil.worker@fixlypm.demo',
+    email: 'nikhil.rao@fixlypm.com',
     mobile: '9800011010',
     serviceId: 'pest-control',
+    serviceIds: ['pest-control'],
     profession: 'Pest Control Technician',
     experienceYears: 6,
     serviceArea: 'Whitefield',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Provides odorless gel baiting and targeted perimeter sprays for kitchens, utility balconies, and storage rooms.',
     skills: ['Gel Baiting', 'Termite Checks', 'Ant Barriers', 'Sanitation Advice'],
@@ -277,13 +287,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-111',
     name: 'Harish Gowda',
-    email: 'harish.worker@fixlypm.demo',
+    email: 'harish.gowda@fixlypm.com',
     mobile: '9800011011',
     serviceId: 'ro-purifier',
+    serviceIds: ['ro-purifier', 'plumber'],
     profession: 'RO Purifier Technician',
     experienceYears: 5,
     serviceArea: 'Malleshwaram',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'Handles sediment/carbon cartridge replacement, membrane flushing, and TDS testing for home water purifiers.',
     skills: ['Filter Kit Swap', 'TDS Calibration', 'Pump Repair', 'UV Lamp Check'],
@@ -299,13 +310,14 @@ export const INITIAL_WORKERS = [
   {
     id: 'wrk-112',
     name: 'Manoj Tiwari',
-    email: 'manoj.worker@fixlypm.demo',
+    email: 'manoj.tiwari@fixlypm.com',
     mobile: '9800011012',
     serviceId: 'home-maintenance',
+    serviceIds: ['home-maintenance', 'carpenter', 'electrician'],
     profession: 'General Handyman',
     experienceYears: 6,
     serviceArea: 'Koramangala',
-    city: 'Bengaluru (Demo)',
+    city: 'Bengaluru',
     description:
       'All-round home maintenance specialist for TV wall mounts, curtain rods, bathroom accessories, and silicone sealing.',
     skills: ['Wall Drilling', 'TV Mounting', 'Curtain Rods', 'Silicone Sealing'],

@@ -176,9 +176,14 @@ export function BookingProvider({ children }) {
       if (updates.profession !== undefined) workerPatch.profession = updates.profession
       if (updates.experienceYears !== undefined) workerPatch.experience_years = updates.experienceYears
       if (updates.serviceArea !== undefined) workerPatch.service_area = updates.serviceArea
+      if (updates.serviceIds !== undefined) {
+        workerPatch.service_ids = updates.serviceIds
+        if (updates.serviceIds.length > 0) workerPatch.service_id = updates.serviceIds[0]
+      }
       if (updates.skills !== undefined) workerPatch.skills = updates.skills
       if (updates.estimatedPrice !== undefined) workerPatch.estimated_price = updates.estimatedPrice
       if (updates.description !== undefined) workerPatch.description = updates.description
+      if (updates.liveLocation !== undefined) workerPatch.live_location = updates.liveLocation
       if (updates.avatarBg !== undefined) workerPatch.avatar_bg = updates.avatarBg
       if (updates.demoVerified !== undefined) {
         workerPatch.verification_status = updates.demoVerified ? 'verified' : 'pending'
@@ -222,6 +227,7 @@ export function BookingProvider({ children }) {
       const serviceCharge = requestedWorker?.estimatedPrice || service?.demoStartingPrice || 299
       const platformFee = 49
       const bookingCode = generateDemoId('FXP')
+      const completionOtp = String(Math.floor(1000 + Math.random() * 9000))
       const nowIso = new Date().toISOString()
 
       const initialHistory = [
@@ -255,6 +261,7 @@ export function BookingProvider({ children }) {
             platform_fee: platformFee,
             estimated_price: serviceCharge + platformFee,
             booking_status: 'Pending',
+            completion_otp: completionOtp,
             status_history: initialHistory,
           })
           .select('*, reviews(*)')
@@ -287,6 +294,7 @@ export function BookingProvider({ children }) {
         demoPlatformFee: platformFee,
         estimatedPrice: serviceCharge + platformFee,
         bookingStatus: 'Pending',
+        completionOtp,
         rejectedByWorkerIds: [],
         statusHistory: initialHistory,
         review: null,
@@ -305,7 +313,12 @@ export function BookingProvider({ children }) {
 
       const targetWorkers = requestedWorker
         ? [requestedWorker]
-        : workers.filter((w) => w.serviceId === payload.serviceId && w.isOnline)
+        : workers.filter(
+            (w) =>
+              w.isOnline &&
+              (w.serviceId === payload.serviceId ||
+                (w.serviceIds || []).includes(payload.serviceId))
+          )
 
       targetWorkers.forEach((wrk) => {
         addNotification({
@@ -417,7 +430,7 @@ export function BookingProvider({ children }) {
   )
 
   const advanceBookingStatus = useCallback(
-    async (bookingId, workerId, targetStatus) => {
+    async (bookingId, workerId, targetStatus, otp = '') => {
       const existing = bookings.find((b) => b.bookingId === bookingId)
       if (!existing) {
         return { ok: false, error: 'Booking not found.' }
@@ -427,6 +440,7 @@ export function BookingProvider({ children }) {
         const { data, error } = await supabase.rpc('advance_booking_status', {
           p_booking_id: existing.id,
           p_next_status: targetStatus,
+          p_otp: targetStatus === 'Completed' ? String(otp).trim() : null,
         })
         if (error) {
           return { ok: false, error: error.message }
@@ -449,11 +463,22 @@ export function BookingProvider({ children }) {
         }
       }
 
+      if (targetStatus === 'Completed') {
+        const expectedOtp = String(existing.completionOtp || '').trim()
+        if (!otp || String(otp).trim() !== expectedOtp) {
+          return {
+            ok: false,
+            error:
+              'Invalid Completion OTP. Please ask the customer for the 4-digit OTP shown on their booking page.',
+          }
+        }
+      }
+
       const statusNotes = {
         'Worker On The Way': `${worker?.name || 'Professional'} is travelling to your location.`,
         'Worker Arrived': `${worker?.name || 'Professional'} has arrived at your address.`,
         'Service In Progress': 'Service work is currently in progress.',
-        Completed: 'Service marked completed. Thank you for using FixlyPM (Demo)!',
+        Completed: 'Service completed and verified with Customer OTP.',
       }
 
       const nowIso = new Date().toISOString()
@@ -628,7 +653,7 @@ export function BookingProvider({ children }) {
             )
             const newReviewEntry = {
               id: generateDemoId('REV'),
-              customerName: `${customer?.name || 'Customer'} (Demo)`,
+              customerName: customer?.name || 'Verified Customer',
               rating: Number(rating),
               comment: comment.trim(),
               date: new Date().toISOString().split('T')[0],

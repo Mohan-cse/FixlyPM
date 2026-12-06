@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Clock, MapPin, ArrowRight, Plus } from 'lucide-react'
+import { Calendar, Clock, MapPin, ArrowRight, Plus, KeyRound } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
@@ -44,8 +44,8 @@ export function CustomerBookingsPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">My Bookings</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">My Bookings</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Track active requests, upcoming schedules, and completed service history.
           </p>
         </div>
@@ -56,7 +56,7 @@ export function CustomerBookingsPage() {
       </div>
 
       {/* Category Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-navy-800">
         {TABS.map((tab) => {
           const count = categorized[tab.id]?.length || 0
           return (
@@ -66,14 +66,16 @@ export function CustomerBookingsPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
                 activeTab === tab.id
-                  ? 'bg-navy-900 text-white'
-                  : 'bg-white text-slate-600 hover:bg-surface-muted'
+                  ? 'bg-navy-900 text-white dark:bg-electric-600'
+                  : 'bg-white text-slate-600 hover:bg-surface-muted dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-800'
               }`}
             >
               {tab.label}
               <span
                 className={`rounded-full px-2 py-0.5 text-xs ${
-                  activeTab === tab.id ? 'bg-electric-600 text-white' : 'bg-slate-100 text-navy-800'
+                  activeTab === tab.id
+                    ? 'bg-electric-600 text-white dark:bg-navy-950'
+                    : 'bg-slate-100 text-navy-800 dark:bg-navy-800 dark:text-slate-200'
                 }`}
               >
                 {count}
@@ -86,8 +88,10 @@ export function CustomerBookingsPage() {
       {/* Booking Cards */}
       {currentList.length === 0 ? (
         <div className="card-base p-10 text-center">
-          <p className="text-base font-bold text-navy-900">No {activeTab} bookings</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="text-base font-bold text-navy-900 dark:text-white">
+            No {activeTab} bookings
+          </p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Bookings in this status category will appear here.
           </p>
           <Link to="/customer/book-service" className="btn-primary mt-5">
@@ -101,14 +105,25 @@ export function CustomerBookingsPage() {
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono text-xs font-bold text-electric-600">
+                    <span className="font-mono text-xs font-bold text-electric-600 dark:text-electric-400">
                       {booking.bookingId}
                     </span>
                     <StatusBadge status={booking.bookingStatus} />
+                    {!['Completed', 'Cancelled'].includes(booking.bookingStatus) &&
+                      booking.completionOtp && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-electric-50 px-2.5 py-0.5 font-mono text-xs font-bold text-electric-700 dark:bg-electric-500/20 dark:text-electric-300">
+                          <KeyRound className="h-3 w-3" />
+                          OTP: {booking.completionOtp}
+                        </span>
+                      )}
                   </div>
-                  <h2 className="text-lg font-bold text-navy-900">{booking.serviceName}</h2>
-                  <p className="text-sm text-slate-600">{booking.problemDescription}</p>
-                  <div className="flex flex-wrap gap-4 pt-2 text-xs text-slate-500">
+                  <h2 className="text-lg font-bold text-navy-900 dark:text-white">
+                    {booking.serviceName}
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    {booking.problemDescription}
+                  </p>
+                  <div className="flex flex-wrap gap-4 pt-2 text-xs text-slate-500 dark:text-slate-400">
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5 text-electric-600" />
                       {formatDate(booking.scheduledDate)}
@@ -124,10 +139,10 @@ export function CustomerBookingsPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-row items-center justify-between gap-4 border-t border-slate-100 pt-3 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                <div className="flex flex-row items-center justify-between gap-4 border-t border-slate-100 pt-3 dark:border-navy-800 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                   <div className="text-left sm:text-right">
-                    <p className="text-[11px] text-slate-500">Est. Total</p>
-                    <p className="text-lg font-extrabold text-navy-900">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Est. Total</p>
+                    <p className="text-lg font-extrabold text-navy-900 dark:text-white">
                       {formatCurrency(booking.estimatedPrice)}
                     </p>
                   </div>

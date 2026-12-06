@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle, UserCheck, ShieldAlert } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle, UserCheck } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
+import { usePreferences } from '../../context/PreferencesContext'
 import { FixlyLogo } from '../../components/common/FixlyLogo'
 
 export function CustomerLoginPage() {
   const { loginCustomer, loginAsDemoCustomer, isSupabaseConfigured } = useAuth()
+  const { theme, t } = usePreferences()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -34,7 +36,7 @@ export function CustomerLoginPage() {
     navigate(from, { replace: true })
   }
 
-  const handleDemoSignIn = () => {
+  const handleQuickSignIn = () => {
     const res = loginAsDemoCustomer()
     if (res.ok) {
       navigate(from, { replace: true })
@@ -42,38 +44,23 @@ export function CustomerLoginPage() {
   }
 
   return (
-    <div className="flex min-h-[82vh] items-center justify-center bg-surface-subtle px-4 py-12">
+    <div className="flex min-h-[82vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">
-            <FixlyLogo size="lg" />
+            <FixlyLogo size="lg" darkText={theme !== 'dark'} />
           </Link>
-          <h1 className="mt-5 text-2xl font-extrabold text-navy-900">Customer Sign In</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="mt-5 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {t('navCustomerLogin')}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Access your bookings, track service professionals, and manage your home profile.
           </p>
         </div>
 
         <div className="card-base p-6 sm:p-8">
-          <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-electric-200 bg-electric-50 p-3.5 text-xs text-electric-900">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
-            <span>
-              {isSupabaseConfigured ? (
-                <>
-                  <strong>Supabase Live Auth:</strong> Sign in with your registered customer email
-                  and password.
-                </>
-              ) : (
-                <>
-                  <strong>Demo Auth Notice:</strong> Frontend-only demo login. No real passwords
-                  are stored in LocalStorage.
-                </>
-              )}
-            </span>
-          </div>
-
           {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -81,8 +68,11 @@ export function CustomerLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="cust-id" className="mb-1.5 block text-sm font-semibold text-navy-800">
-                Email or Mobile Number
+              <label
+                htmlFor="cust-id"
+                className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200"
+              >
+                Email Address
               </label>
               <input
                 id="cust-id"
@@ -90,13 +80,16 @@ export function CustomerLoginPage() {
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="aarav.customer@fixlypm.demo or 9900011001"
+                placeholder="you@gmail.com"
                 className="input-base"
               />
             </div>
 
             <div>
-              <label htmlFor="cust-pw" className="mb-1.5 block text-sm font-semibold text-navy-800">
+              <label
+                htmlFor="cust-pw"
+                className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200"
+              >
                 Password
               </label>
               <div className="relative">
@@ -106,13 +99,13 @@ export function CustomerLoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter at least 6 characters"
+                  placeholder="Enter your password"
                   className="input-base pr-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-2.5 text-slate-400 hover:text-navy-700"
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-navy-700 dark:hover:text-white"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -121,16 +114,19 @@ export function CustomerLoginPage() {
             </div>
 
             <div className="flex items-center justify-between">
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 rounded border-slate-300 text-electric-600 focus:ring-electric-500"
                 />
-                Remember demo session
+                Keep me signed in
               </label>
-              <Link to="/worker/login" className="text-xs font-semibold text-electric-600 hover:underline">
+              <Link
+                to="/worker/login"
+                className="text-xs font-semibold text-electric-600 hover:underline dark:text-electric-400"
+              >
                 Worker Login?
               </Link>
             </div>
@@ -144,21 +140,24 @@ export function CustomerLoginPage() {
           {!isSupabaseConfigured && (
             <>
               <div className="my-5 flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs font-medium text-slate-400">OR QUICK DEMO</span>
-                <div className="h-px flex-1 bg-slate-200" />
+                <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
+                <span className="text-xs font-medium text-slate-400">QUICK ACCESS</span>
+                <div className="h-px flex-1 bg-slate-200 dark:bg-navy-700" />
               </div>
 
-              <button type="button" onClick={handleDemoSignIn} className="btn-secondary w-full">
+              <button type="button" onClick={handleQuickSignIn} className="btn-secondary w-full">
                 <UserCheck className="h-4 w-4 text-electric-600" />
-                One-Click Demo Customer (Aarav Mehta)
+                Continue as Aarav Mehta
               </button>
             </>
           )}
 
-          <p className="mt-5 text-center text-sm text-slate-600">
+          <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-300">
             New to FixlyPM?{' '}
-            <Link to="/customer/register" className="font-bold text-electric-600 hover:underline">
+            <Link
+              to="/customer/register"
+              className="font-bold text-electric-600 hover:underline dark:text-electric-400"
+            >
               Create Customer Account
             </Link>
           </p>
@@ -169,7 +168,8 @@ export function CustomerLoginPage() {
 }
 
 export function CustomerRegisterPage() {
-  const { registerCustomer, isSupabaseConfigured } = useAuth()
+  const { registerCustomer } = useAuth()
+  const { theme } = usePreferences()
   const navigate = useNavigate()
 
   const [form, setForm] = useState({
@@ -228,37 +228,35 @@ export function CustomerRegisterPage() {
       return
     }
 
-    setSuccess(
-      isSupabaseConfigured
-        ? 'Account created! Redirecting to your customer dashboard...'
-        : 'Demo customer account created! Redirecting to your dashboard...'
-    )
+    setSuccess('Account created! Redirecting to your customer dashboard...')
     setTimeout(() => navigate('/customer/dashboard', { replace: true }), 700)
   }
 
   return (
-    <div className="flex min-h-[85vh] items-center justify-center bg-surface-subtle px-4 py-12">
+    <div className="flex min-h-[85vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">
-            <FixlyLogo size="lg" />
+            <FixlyLogo size="lg" darkText={theme !== 'dark'} />
           </Link>
-          <h1 className="mt-5 text-2xl font-extrabold text-navy-900">Create Customer Account</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Book trusted home services in minutes with transparent demo estimates.
+          <h1 className="mt-5 text-2xl font-extrabold text-navy-900 dark:text-white">
+            Create Customer Account
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Book trusted home services in minutes with transparent pricing.
           </p>
         </div>
 
         <div className="card-base p-6 sm:p-8">
           {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           {success && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{success}</span>
             </div>
@@ -266,7 +264,9 @@ export function CustomerRegisterPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800">Full Name</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Full Name
+              </label>
               <input
                 type="text"
                 required
@@ -278,19 +278,23 @@ export function CustomerRegisterPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800">Email Address</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Email Address
+              </label>
               <input
                 type="email"
                 required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="you@example.com"
+                placeholder="you@gmail.com"
                 className="input-base"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800">Mobile Number</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Mobile Number
+              </label>
               <input
                 type="tel"
                 required
@@ -303,7 +307,9 @@ export function CustomerRegisterPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800">Password</label>
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Password
+              </label>
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -316,7 +322,7 @@ export function CustomerRegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-2.5 text-slate-400 hover:text-navy-700"
+                  className="absolute right-3 top-2.5 text-slate-400 hover:text-navy-700 dark:hover:text-white"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -325,7 +331,7 @@ export function CustomerRegisterPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800">
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
                 Confirm Password
               </label>
               <input
@@ -339,18 +345,17 @@ export function CustomerRegisterPage() {
             </div>
 
             <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
-              {submitting
-                ? 'Creating Account...'
-                : isSupabaseConfigured
-                  ? 'Create Customer Account'
-                  : 'Register Demo Account'}
+              {submitting ? 'Creating Account...' : 'Create Customer Account'}
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-slate-600">
+          <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-300">
             Already have a customer account?{' '}
-            <Link to="/customer/login" className="font-bold text-electric-600 hover:underline">
+            <Link
+              to="/customer/login"
+              className="font-bold text-electric-600 hover:underline dark:text-electric-400"
+            >
               Sign In
             </Link>
           </p>

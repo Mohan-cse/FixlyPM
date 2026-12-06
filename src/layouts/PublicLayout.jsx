@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Menu, X, ChevronDown, UserCheck, Briefcase, ArrowRight } from 'lucide-react'
 import { FixlyLogo } from '../components/common/FixlyLogo'
+import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitcher'
 import { useAuth } from '../context/AuthContext'
+import { usePreferences } from '../context/PreferencesContext'
 
 export function PublicLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [loginMenuOpen, setLoginMenuOpen] = useState(false)
   const { isAuthenticated, userRole } = useAuth()
+  const { theme, t } = usePreferences()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -32,62 +35,61 @@ export function PublicLayout() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface text-navy-900">
-      {/* Top Demo Notice Bar */}
-      <div className="bg-navy-950 px-4 py-1.5 text-center text-xs text-slate-300">
-        <span>
-          FixlyPM Frontend Demo Platform — Sample profiles, estimated pricing &amp; LocalStorage persistence only.
-        </span>
+    <div className="flex min-h-screen flex-col bg-surface text-navy-900 dark:bg-navy-950 dark:text-slate-100">
+      {/* Top Service Bar */}
+      <div className="bg-navy-950 px-4 py-1.5 text-center text-xs text-slate-300 dark:border-b dark:border-navy-800">
+        <span>{t('topBarNotice')}</span>
       </div>
 
       {/* Main Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-nav backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-nav backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="shrink-0" onClick={() => setMobileOpen(false)}>
-            <FixlyLogo size="md" />
+            <FixlyLogo size="md" darkText={theme !== 'dark'} />
           </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary Navigation">
             <Link
               to="/"
-              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600"
+              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600 dark:text-slate-200 dark:hover:text-electric-400"
             >
-              Home
+              {t('navHome')}
             </Link>
             <button
               type="button"
               onClick={() => handleSectionLink('#services')}
-              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600"
+              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600 dark:text-slate-200 dark:hover:text-electric-400"
             >
-              Services
+              {t('navServices')}
             </button>
             <button
               type="button"
               onClick={() => handleSectionLink('#how-it-works')}
-              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600"
+              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600 dark:text-slate-200 dark:hover:text-electric-400"
             >
-              How It Works
+              {t('navHowItWorks')}
             </button>
             <Link
               to="/about"
-              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600"
+              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600 dark:text-slate-200 dark:hover:text-electric-400"
             >
-              About Us
+              {t('navAbout')}
             </Link>
             <Link
               to="/contact"
-              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600"
+              className="text-sm font-semibold text-navy-700 transition-colors hover:text-electric-600 dark:text-slate-200 dark:hover:text-electric-400"
             >
-              Contact
+              {t('navContact')}
             </Link>
           </nav>
 
           {/* Desktop Action Buttons */}
           <div className="hidden items-center gap-3 lg:flex">
+            <ThemeLanguageSwitcher />
             {isAuthenticated ? (
               <Link to={dashboardPath} className="btn-primary">
-                Go to Dashboard
+                {t('navDashboard')}
                 <ArrowRight className="h-4 w-4" />
               </Link>
             ) : (
@@ -97,31 +99,35 @@ export function PublicLayout() {
                     type="button"
                     onClick={() => setLoginMenuOpen((prev) => !prev)}
                     onBlur={() => setTimeout(() => setLoginMenuOpen(false), 180)}
-                    className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-navy-800 transition-colors hover:bg-surface-muted"
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-navy-800 transition-colors hover:bg-surface-muted dark:text-slate-100 dark:hover:bg-navy-800"
                   >
-                    Login
+                    {t('navLogin')}
                     <ChevronDown className="h-4 w-4 text-slate-500" />
                   </button>
                   {loginMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-card-hover">
+                    <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-slate-200 bg-white p-2 shadow-card-hover dark:border-navy-700 dark:bg-navy-900">
                       <Link
                         to="/customer/login"
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-900 hover:bg-surface-muted"
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-900 hover:bg-surface-muted dark:text-slate-100 dark:hover:bg-navy-800"
                       >
                         <UserCheck className="h-4 w-4 text-electric-600" />
                         <div>
-                          <p className="font-semibold">Customer Login</p>
-                          <p className="text-xs text-slate-500">Book &amp; track home services</p>
+                          <p className="font-semibold">{t('navCustomerLogin')}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {t('navCustomerLoginSub')}
+                          </p>
                         </div>
                       </Link>
                       <Link
                         to="/worker/login"
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-900 hover:bg-surface-muted"
+                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-navy-900 hover:bg-surface-muted dark:text-slate-100 dark:hover:bg-navy-800"
                       >
-                        <Briefcase className="h-4 w-4 text-navy-700" />
+                        <Briefcase className="h-4 w-4 text-navy-700 dark:text-electric-400" />
                         <div>
-                          <p className="font-semibold">Worker Login</p>
-                          <p className="text-xs text-slate-500">Manage jobs &amp; requests</p>
+                          <p className="font-semibold">{t('navWorkerLogin')}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {t('navWorkerLoginSub')}
+                          </p>
                         </div>
                       </Link>
                     </div>
@@ -129,75 +135,78 @@ export function PublicLayout() {
                 </div>
 
                 <Link to="/worker/register" className="btn-secondary">
-                  Become a Worker
+                  {t('navBecomeWorker')}
                 </Link>
                 <Link to="/customer/book-service" className="btn-primary">
-                  Book a Service
+                  {t('navBookService')}
                 </Link>
               </>
             )}
           </div>
 
-          {/* Mobile Hamburger Button */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-navy-800 hover:bg-surface-muted lg:hidden"
-            aria-label="Toggle mobile menu"
-            aria-expanded={mobileOpen}
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          {/* Mobile Controls */}
+          <div className="flex items-center gap-2 lg:hidden">
+            <ThemeLanguageSwitcher />
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 p-2 text-navy-800 hover:bg-surface-muted dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
+              aria-label="Toggle mobile menu"
+              aria-expanded={mobileOpen}
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="border-t border-slate-200 bg-white px-4 pb-5 pt-3 lg:hidden">
+          <div className="border-t border-slate-200 bg-white px-4 pb-5 pt-3 dark:border-navy-800 dark:bg-navy-900 lg:hidden">
             <div className="flex flex-col space-y-1">
               <Link
                 to="/"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-800 hover:bg-surface-muted"
+                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-800 hover:bg-surface-muted dark:text-slate-100 dark:hover:bg-navy-800"
               >
-                Home
+                {t('navHome')}
               </Link>
               <button
                 type="button"
                 onClick={() => handleSectionLink('#services')}
-                className="rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-navy-800 hover:bg-surface-muted"
+                className="rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-navy-800 hover:bg-surface-muted dark:text-slate-100 dark:hover:bg-navy-800"
               >
-                Services
+                {t('navServices')}
               </button>
               <button
                 type="button"
                 onClick={() => handleSectionLink('#how-it-works')}
-                className="rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-navy-800 hover:bg-surface-muted"
+                className="rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-navy-800 hover:bg-surface-muted dark:text-slate-100 dark:hover:bg-navy-800"
               >
-                How It Works
+                {t('navHowItWorks')}
               </button>
               <Link
                 to="/about"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-800 hover:bg-surface-muted"
+                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-800 hover:bg-surface-muted dark:text-slate-100 dark:hover:bg-navy-800"
               >
-                About Us
+                {t('navAbout')}
               </Link>
               <Link
                 to="/contact"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-800 hover:bg-surface-muted"
+                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-navy-800 hover:bg-surface-muted dark:text-slate-100 dark:hover:bg-navy-800"
               >
-                Contact
+                {t('navContact')}
               </Link>
             </div>
-            <div className="mt-4 grid grid-cols-1 gap-2 border-t border-slate-200 pt-4">
+            <div className="mt-4 grid grid-cols-1 gap-2 border-t border-slate-200 pt-4 dark:border-navy-800">
               {isAuthenticated ? (
                 <Link
                   to={dashboardPath}
                   onClick={() => setMobileOpen(false)}
                   className="btn-primary w-full"
                 >
-                  Go to Dashboard
+                  {t('navDashboard')}
                 </Link>
               ) : (
                 <>
@@ -207,14 +216,14 @@ export function PublicLayout() {
                       onClick={() => setMobileOpen(false)}
                       className="btn-secondary w-full text-xs"
                     >
-                      Customer Login
+                      {t('navCustomerLogin')}
                     </Link>
                     <Link
                       to="/worker/login"
                       onClick={() => setMobileOpen(false)}
                       className="btn-secondary w-full text-xs"
                     >
-                      Worker Login
+                      {t('navWorkerLogin')}
                     </Link>
                   </div>
                   <Link
@@ -222,14 +231,14 @@ export function PublicLayout() {
                     onClick={() => setMobileOpen(false)}
                     className="btn-navy w-full"
                   >
-                    Become a Worker
+                    {t('navBecomeWorker')}
                   </Link>
                   <Link
                     to="/customer/book-service"
                     onClick={() => setMobileOpen(false)}
                     className="btn-primary w-full"
                   >
-                    Book a Service
+                    {t('navBookService')}
                   </Link>
                 </>
               )}
@@ -243,14 +252,14 @@ export function PublicLayout() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-navy-950 text-slate-300">
+      <footer className="border-t border-slate-200 bg-navy-950 text-slate-300 dark:border-navy-800">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-4">
               <FixlyLogo size="md" darkText={false} showTagline />
               <p className="text-sm leading-relaxed text-slate-400">
-                On-demand home services booking platform connecting households with nearby service
-                professionals. Frontend interactive demo with sample data.
+                On-demand home services booking platform connecting households with trusted nearby
+                service professionals.
               </p>
             </div>
 
@@ -289,7 +298,7 @@ export function PublicLayout() {
               <ul className="mt-4 space-y-2.5 text-sm">
                 <li>
                   <Link to="/contact" className="hover:text-white">
-                    Customer Support (Demo)
+                    Customer Support
                   </Link>
                 </li>
                 <li>
@@ -304,7 +313,7 @@ export function PublicLayout() {
                 </li>
                 <li>
                   <Link to="/admin/login" className="text-slate-400 hover:text-white">
-                    Demo Admin Access
+                    Admin Console
                   </Link>
                 </li>
               </ul>
@@ -312,22 +321,19 @@ export function PublicLayout() {
 
             <div>
               <h3 className="text-sm font-bold uppercase tracking-wider text-white">
-                Demo Contact Info
+                Contact Information
               </h3>
               <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
-                <li>Email: demo-support@fixlypm.example</li>
-                <li>Demo Desk: +91 00000 00000 (Placeholder)</li>
-                <li>Service Demo Zone: Bengaluru Sample Areas</li>
-                <li className="text-xs text-slate-500">
-                  Note: Placeholder contact details for frontend demonstration only.
-                </li>
+                <li>Email: support@fixlypm.com</li>
+                <li>Support Hours: 8:00 AM – 9:00 PM IST</li>
+                <li>Service Coverage: Multiple City Zones</li>
               </ul>
             </div>
           </div>
 
           <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-navy-800 pt-6 text-xs text-slate-400 sm:flex-row">
-            <p>© {new Date().getFullYear()} FixlyPM Demo Platform. Your Home. Our Priority.</p>
-            <p>Demo mode: LocalStorage persistence only (no live payments or GPS).</p>
+            <p>© {new Date().getFullYear()} FixlyPM. {t('brandTagline')}</p>
+            <p>OTP-verified service completion &amp; live GPS tracking support.</p>
           </div>
         </div>
       </footer>

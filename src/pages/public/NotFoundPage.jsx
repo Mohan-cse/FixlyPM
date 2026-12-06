@@ -7,10 +7,10 @@ export function NotFoundPage() {
       <span className="rounded-full bg-electric-50 px-3 py-1 text-xs font-bold text-electric-700">
         404 • Page Not Found
       </span>
-      <h1 className="mt-4 text-3xl font-extrabold text-navy-900 sm:text-4xl">
+      <h1 className="mt-4 text-3xl font-extrabold text-navy-900 dark:text-white sm:text-4xl">
         We couldn&apos;t find that page
       </h1>
-      <p className="mt-2 max-w-md text-sm text-slate-600">
+      <p className="mt-2 max-w-md text-sm text-slate-600 dark:text-slate-300">
         The FixlyPM page you requested does not exist or may have moved.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">

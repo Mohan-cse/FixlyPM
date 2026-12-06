@@ -18,22 +18,30 @@ export function mapWorkerRow(row, reviews = []) {
     .filter((r) => r.worker_id === row.id)
     .map((r) => ({
       id: r.id,
-      customerName: r.customer_name || 'Customer',
+      customerName: r.customer_name || 'Verified Customer',
       rating: Number(r.rating),
       comment: r.comment,
       date: (r.created_at || '').split('T')[0],
     }))
+
+  const serviceIds =
+    Array.isArray(row.service_ids) && row.service_ids.length > 0
+      ? row.service_ids
+      : row.service_id
+        ? [row.service_id]
+        : ['electrician']
 
   return {
     id: row.id,
     name: profile.full_name || 'Service Professional',
     email: profile.email || '',
     mobile: profile.mobile || '',
-    serviceId: row.service_id,
+    serviceId: row.service_id || serviceIds[0],
+    serviceIds,
     profession: row.profession,
     experienceYears: Number(row.experience_years) || 1,
-    serviceArea: row.service_area || 'Indiranagar',
-    city: row.city || 'Bengaluru',
+    serviceArea: row.service_area || 'Chennai',
+    city: row.city || '',
     description: row.description || '',
     skills: Array.isArray(row.skills) ? row.skills : [],
     estimatedPrice: Number(row.estimated_price) || 349,
@@ -43,6 +51,7 @@ export function mapWorkerRow(row, reviews = []) {
     isOnline: Boolean(row.is_online),
     demoVerified: row.verification_status === 'verified',
     verificationStatus: row.verification_status || 'pending',
+    liveLocation: row.live_location || null,
     avatarBg: row.avatar_bg || 'bg-electric-600',
     sampleReviews: workerReviews,
   }
@@ -57,8 +66,8 @@ export function mapCustomerRow(row) {
     address: row.address || {
       building: '',
       street: '',
-      area: 'Indiranagar',
-      city: 'Bengaluru',
+      area: '',
+      city: '',
       pinCode: '',
       directions: '',
     },
@@ -88,6 +97,7 @@ export function mapBookingRow(row) {
     demoPlatformFee: Number(row.platform_fee) || 49,
     estimatedPrice: Number(row.estimated_price) || 348,
     bookingStatus: row.booking_status,
+    completionOtp: row.completion_otp || '',
     rejectedByWorkerIds: Array.isArray(row.rejected_by_worker_ids)
       ? row.rejected_by_worker_ids
       : [],

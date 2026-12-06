@@ -2,7 +2,7 @@ export const INITIAL_CUSTOMERS = [
   {
     id: 'cust-101',
     name: 'Aarav Mehta',
-    email: 'aarav.customer@fixlypm.demo',
+    email: 'aarav.mehta@fixlypm.com',
     mobile: '9900011001',
     address: {
       building: 'Oakwood Residency, Flat 402',
@@ -17,7 +17,7 @@ export const INITIAL_CUSTOMERS = [
   {
     id: 'cust-102',
     name: 'Priya Nair',
-    email: 'priya.customer@fixlypm.demo',
+    email: 'priya.nair@fixlypm.com',
     mobile: '9900011002',
     address: {
       building: 'Greenview Apartments, B-104',
@@ -64,6 +64,7 @@ export const INITIAL_BOOKINGS = [
     demoPlatformFee: 49,
     estimatedPrice: 398,
     bookingStatus: 'Pending',
+    completionOtp: '4829',
     rejectedByWorkerIds: [],
     statusHistory: [
       {
@@ -101,6 +102,7 @@ export const INITIAL_BOOKINGS = [
     demoPlatformFee: 49,
     estimatedPrice: 378,
     bookingStatus: 'Accepted',
+    completionOtp: '7314',
     rejectedByWorkerIds: [],
     statusHistory: [
       {
@@ -111,7 +113,7 @@ export const INITIAL_BOOKINGS = [
       {
         status: 'Worker Assigned',
         timestamp: new Date(today.getTime() - 9600000).toISOString(),
-        note: 'Assigned to Mahesh Verma (Demo).',
+        note: 'Assigned to Mahesh Verma.',
       },
       {
         status: 'Accepted',
@@ -148,6 +150,7 @@ export const INITIAL_BOOKINGS = [
     demoPlatformFee: 49,
     estimatedPrice: 398,
     bookingStatus: 'Completed',
+    completionOtp: '6190',
     rejectedByWorkerIds: [],
     statusHistory: [
       {
@@ -178,7 +181,7 @@ export const INITIAL_BOOKINGS = [
       {
         status: 'Completed',
         timestamp: new Date(today.getTime() - 2 * 86400000).toISOString(),
-        note: 'Service completed and verified in demo.',
+        note: 'Service completed and verified via Customer OTP.',
       },
     ],
     review: null,
@@ -210,6 +213,7 @@ export const INITIAL_BOOKINGS = [
     demoPlatformFee: 49,
     estimatedPrice: 448,
     bookingStatus: 'Completed',
+    completionOtp: '9251',
     rejectedByWorkerIds: [],
     statusHistory: [
       {
@@ -225,7 +229,7 @@ export const INITIAL_BOOKINGS = [
       {
         status: 'Completed',
         timestamp: new Date(today.getTime() - 5 * 86400000).toISOString(),
-        note: 'Service marked completed.',
+        note: 'Service marked completed after OTP verification.',
       },
     ],
     review: {
@@ -253,7 +257,7 @@ export const INITIAL_NOTIFICATIONS = [
     recipientRole: 'customer',
     recipientId: 'cust-101',
     title: 'Leave a Review for Electrician Visit',
-    message: 'Your Electrician service (FXP-482311) is completed. Share your demo feedback in Reviews.',
+    message: 'Your Electrician service (FXP-482311) is completed. Share your feedback in Reviews.',
     bookingId: 'FXP-482311',
     read: false,
     createdAt: new Date(today.getTime() - 86400000).toISOString(),
@@ -274,16 +278,16 @@ export const SAMPLE_TESTIMONIALS = [
   {
     id: 'test-1',
     name: 'Ananya Deshpande',
-    area: 'Indiranagar (Sample User)',
+    area: 'Indiranagar, Bengaluru',
     service: 'Electrician Booking',
     quote:
-      'Booking an electrician took less than two minutes. I could see the estimated starting charge upfront and follow every step from acceptance to completion.',
+      'Booking an electrician took less than two minutes. I could see the estimated starting charge upfront and follow every step from acceptance to OTP completion.',
     rating: 5,
   },
   {
     id: 'test-2',
     name: 'Rohan Kulkarni',
-    area: 'Koramangala (Sample User)',
+    area: 'Koramangala, Bengaluru',
     service: 'Plumbing & Carpentry',
     quote:
       'Having clear status stages—from Worker On The Way to Service In Progress—removed all guesswork while waiting at home.',
@@ -292,10 +296,10 @@ export const SAMPLE_TESTIMONIALS = [
   {
     id: 'test-3',
     name: 'Meera Iyer',
-    area: 'HSR Layout (Sample User)',
+    area: 'HSR Layout, Bengaluru',
     service: 'AC Servicing',
     quote:
-      'Clean interface, transparent demo pricing estimates, and helpful worker profiles with past sample ratings.',
+      'Clean interface, transparent pricing estimates, and helpful verified worker profiles with past customer ratings.',
     rating: 5,
   },
 ]

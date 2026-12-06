@@ -21,6 +21,12 @@ export function WorkerDashboardPage() {
   const { bookings, toggleWorkerAvailability } = useBooking()
 
   const todayStr = getTodayInputDate()
+  const workerServiceIds =
+    currentUser?.serviceIds && currentUser.serviceIds.length > 0
+      ? currentUser.serviceIds
+      : currentUser?.serviceId
+        ? [currentUser.serviceId]
+        : []
 
   const matchingPendingRequests = currentUser?.isOnline
     ? bookings.filter(
@@ -29,7 +35,7 @@ export function WorkerDashboardPage() {
           !b.workerId &&
           !(b.rejectedByWorkerIds || []).includes(currentUser.id) &&
           (b.requestedWorkerId === currentUser.id ||
-            (!b.requestedWorkerId && b.serviceId === currentUser.serviceId))
+            (!b.requestedWorkerId && workerServiceIds.includes(b.serviceId)))
       )
     : []
 
@@ -44,7 +50,7 @@ export function WorkerDashboardPage() {
     (b) => b.scheduledDate === todayStr && b.bookingStatus !== 'Cancelled'
   ).length
 
-  const demoEarningsTotal = completedJobs.reduce(
+  const earningsTotal = completedJobs.reduce(
     (sum, b) => sum + (b.estimatedServiceCharge || 0),
     0
   )
@@ -66,7 +72,7 @@ export function WorkerDashboardPage() {
             </h1>
             <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-300">
               <MapPin className="h-4 w-4 text-electric-400" />
-              Service Area: {currentUser?.serviceArea} • {currentUser?.experienceYears} yrs exp
+              Location: {currentUser?.serviceArea} • {currentUser?.experienceYears} yrs exp
             </p>
           </div>
 
@@ -98,7 +104,7 @@ export function WorkerDashboardPage() {
               </button>
             </div>
             <p className="mt-2 text-[11px] text-slate-400">
-              Toggle syncs immediately with customer worker search &amp; incoming requests.
+              Your online status syncs live with customer searches &amp; incoming requests.
             </p>
           </div>
         </div>
@@ -108,74 +114,86 @@ export function WorkerDashboardPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
         <div className="card-base p-4">
           <Calendar className="h-5 w-5 text-electric-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">{todayJobsCount}</p>
-          <p className="text-xs font-medium text-slate-500">Today&apos;s Jobs</p>
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {todayJobsCount}
+          </p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Today&apos;s Jobs</p>
         </div>
 
         <div className="card-base p-4">
           <Inbox className="h-5 w-5 text-amber-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
             {matchingPendingRequests.length}
           </p>
-          <p className="text-xs font-medium text-slate-500">Pending Requests</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Pending Requests
+          </p>
         </div>
 
         <div className="card-base p-4">
           <Briefcase className="h-5 w-5 text-indigo-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
             {acceptedOrActiveJobs.length}
           </p>
-          <p className="text-xs font-medium text-slate-500">Accepted / Active</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Accepted / Active
+          </p>
         </div>
 
         <div className="card-base p-4">
           <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
             {currentUser?.sampleCompletedJobs || completedJobs.length}
           </p>
-          <p className="text-xs font-medium text-slate-500">Completed (Sample+Demo)</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Completed Jobs</p>
         </div>
 
         <div className="card-base p-4">
           <IndianRupee className="h-5 w-5 text-emerald-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">
-            {formatCurrency(demoEarningsTotal)}
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {formatCurrency(earningsTotal)}
           </p>
-          <p className="text-xs font-medium text-slate-500">Demo Job Earnings</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Earnings</p>
         </div>
 
         <div className="card-base p-4">
           <Star className="h-5 w-5 text-amber-500" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">
-            {currentUser?.sampleRating || 4.8} ★
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {currentUser?.sampleRating || 5.0} ★
           </p>
-          <p className="text-xs font-medium text-slate-500">Sample Rating</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Customer Rating</p>
         </div>
       </div>
 
       {/* Incoming Requests + Active Jobs */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Pending Requests Preview */}
         <div className="card-base p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-navy-900">Incoming Requests</h2>
-            <Link to="/worker/requests" className="text-xs font-bold text-electric-600 hover:underline">
+            <h2 className="text-lg font-bold text-navy-900 dark:text-white">Incoming Requests</h2>
+            <Link
+              to="/worker/requests"
+              className="text-xs font-bold text-electric-600 hover:underline dark:text-electric-400"
+            >
               Open Request Queue →
             </Link>
           </div>
 
           {!currentUser?.isOnline ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-              <p className="text-sm font-semibold text-navy-800">You are currently Offline</p>
-              <p className="mt-1 text-xs text-slate-500">
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center dark:border-navy-700 dark:bg-navy-950">
+              <p className="text-sm font-semibold text-navy-800 dark:text-slate-200">
+                You are currently Offline
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Switch to Online above to view and accept incoming booking requests.
               </p>
             </div>
           ) : matchingPendingRequests.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center">
-              <p className="text-sm font-semibold text-navy-800">No pending requests right now</p>
-              <p className="mt-1 text-xs text-slate-500">
-                New customer bookings matching {currentUser?.serviceId} will appear here.
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center dark:border-navy-700">
+              <p className="text-sm font-semibold text-navy-800 dark:text-slate-200">
+                No pending requests right now
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                New customer bookings matching your selected services will appear here.
               </p>
             </div>
           ) : (
@@ -183,27 +201,29 @@ export function WorkerDashboardPage() {
               {matchingPendingRequests.slice(0, 3).map((req) => (
                 <div
                   key={req.bookingId}
-                  className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4"
+                  className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-navy-800">
+                    <span className="font-mono text-xs font-bold text-navy-800 dark:text-slate-200">
                       {req.bookingId}
                     </span>
-                    <span className="text-xs font-bold text-emerald-700">
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
                       Est. {formatCurrency(req.estimatedServiceCharge)}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm font-bold text-navy-900">{req.serviceName}</p>
-                  <p className="mt-1 line-clamp-2 text-xs text-slate-600">
+                  <p className="mt-1 text-sm font-bold text-navy-900 dark:text-white">
+                    {req.serviceName}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
                     {req.problemDescription}
                   </p>
-                  <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+                  <div className="mt-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>
                       Area: {req.address?.area} • {formatDate(req.scheduledDate)}
                     </span>
                     <Link
                       to="/worker/requests"
-                      className="font-bold text-electric-600 hover:underline"
+                      className="font-bold text-electric-600 hover:underline dark:text-electric-400"
                     >
                       Respond →
                     </Link>
@@ -214,36 +234,45 @@ export function WorkerDashboardPage() {
           )}
         </div>
 
-        {/* Active / Accepted Jobs Preview */}
         <div className="card-base p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-navy-900">Your Active &amp; Upcoming Jobs</h2>
-            <Link to="/worker/jobs" className="text-xs font-bold text-electric-600 hover:underline">
+            <h2 className="text-lg font-bold text-navy-900 dark:text-white">
+              Your Active &amp; Upcoming Jobs
+            </h2>
+            <Link
+              to="/worker/jobs"
+              className="text-xs font-bold text-electric-600 hover:underline dark:text-electric-400"
+            >
               Manage All Jobs →
             </Link>
           </div>
 
           {acceptedOrActiveJobs.length === 0 ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center">
-              <p className="text-sm font-semibold text-navy-800">No active assigned jobs</p>
-              <p className="mt-1 text-xs text-slate-500">
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center dark:border-navy-700">
+              <p className="text-sm font-semibold text-navy-800 dark:text-slate-200">
+                No active assigned jobs
+              </p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Accept a request from the queue to start working on it.
               </p>
             </div>
           ) : (
             <div className="mt-4 space-y-3">
               {acceptedOrActiveJobs.slice(0, 3).map((job) => (
-                <div key={job.bookingId} className="rounded-2xl border border-slate-200 p-4">
+                <div
+                  key={job.bookingId}
+                  className="rounded-2xl border border-slate-200 p-4 dark:border-navy-700"
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-slate-500">
+                    <span className="font-mono text-xs font-bold text-slate-500 dark:text-slate-400">
                       {job.bookingId}
                     </span>
                     <StatusBadge status={job.bookingStatus} />
                   </div>
-                  <p className="mt-1 text-sm font-bold text-navy-900">
+                  <p className="mt-1 text-sm font-bold text-navy-900 dark:text-white">
                     {job.serviceName} — {job.customerName}
                   </p>
-                  <p className="mt-1 text-xs text-slate-600">
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                     {job.address?.area}, {job.address?.city} • {job.scheduledTime}
                   </p>
                   <div className="mt-3">

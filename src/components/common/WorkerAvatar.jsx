@@ -26,8 +26,8 @@ export function WorkerAvatar({ worker, size = 'md', showStatus = true }) {
       </div>
       {showStatus && (
         <span
-          title={worker?.isOnline ? 'Online (Demo)' : 'Offline (Demo)'}
-          className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white ${
+          title={worker?.isOnline ? 'Online' : 'Offline'}
+          className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-white dark:border-navy-900 ${
             worker?.isOnline ? 'bg-emerald-500' : 'bg-slate-400'
           }`}
         />
@@ -38,12 +38,9 @@ export function WorkerAvatar({ worker, size = 'md', showStatus = true }) {
 
 export function DemoVerifiedBadge() {
   return (
-    <span
-      title="Sample verification badge for frontend demonstration only"
-      className="inline-flex items-center gap-1 rounded-full bg-electric-50 px-2.5 py-0.5 text-xs font-semibold text-electric-700 border border-electric-200"
-    >
+    <span className="inline-flex items-center gap-1 rounded-full border border-electric-200 bg-electric-50 px-2.5 py-0.5 text-xs font-semibold text-electric-700 dark:border-electric-500/30 dark:bg-electric-500/15 dark:text-electric-300">
       <ShieldCheck className="h-3.5 w-3.5" />
-      Demo Verified
+      Verified Pro
     </span>
   )
 }

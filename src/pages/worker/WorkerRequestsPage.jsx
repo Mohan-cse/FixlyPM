@@ -22,6 +22,13 @@ export function WorkerRequestsPage() {
   const [selectedRequest, setSelectedRequest] = useState(null)
   const [feedback, setFeedback] = useState(null)
 
+  const workerServiceIds =
+    currentUser?.serviceIds && currentUser.serviceIds.length > 0
+      ? currentUser.serviceIds
+      : currentUser?.serviceId
+        ? [currentUser.serviceId]
+        : []
+
   const incomingRequests = currentUser?.isOnline
     ? bookings.filter(
         (b) =>
@@ -29,7 +36,7 @@ export function WorkerRequestsPage() {
           !b.workerId &&
           !(b.rejectedByWorkerIds || []).includes(currentUser.id) &&
           (b.requestedWorkerId === currentUser.id ||
-            (!b.requestedWorkerId && b.serviceId === currentUser.serviceId))
+            (!b.requestedWorkerId && workerServiceIds.includes(b.serviceId)))
       )
     : []
 
@@ -62,10 +69,11 @@ export function WorkerRequestsPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">Incoming Job Requests</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Review customer problem descriptions, general service area, and estimated pay before
-            accepting.
+          <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">
+            Incoming Job Requests
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Review customer problem details, service area, and payout estimate before accepting.
           </p>
         </div>
         <Link to="/worker/jobs" className="btn-secondary text-xs">
@@ -77,10 +85,10 @@ export function WorkerRequestsPage() {
         <div
           className={`flex items-center justify-between gap-3 rounded-2xl border p-4 text-sm font-semibold ${
             feedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200'
               : feedback.type === 'error'
-                ? 'border-red-200 bg-red-50 text-red-800'
-                : 'border-slate-200 bg-white text-navy-800'
+                ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200'
+                : 'border-slate-200 bg-white text-navy-800 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-200'
           }`}
         >
           <span className="flex items-center gap-2">
@@ -102,10 +110,12 @@ export function WorkerRequestsPage() {
       {!currentUser?.isOnline ? (
         <div className="card-base p-10 text-center">
           <Power className="mx-auto h-10 w-10 text-slate-400" />
-          <h2 className="mt-3 text-lg font-bold text-navy-900">You are Currently Offline</h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            Offline workers do not receive new demo booking requests. Switch online when you are
-            ready to accept jobs.
+          <h2 className="mt-3 text-lg font-bold text-navy-900 dark:text-white">
+            You are Currently Offline
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">
+            Offline professionals do not receive incoming booking requests. Switch online when you
+            are ready to accept jobs.
           </p>
           <button
             type="button"
@@ -118,10 +128,9 @@ export function WorkerRequestsPage() {
         </div>
       ) : incomingRequests.length === 0 ? (
         <div className="card-base p-10 text-center">
-          <h2 className="text-lg font-bold text-navy-900">No Pending Requests</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            New bookings in the &ldquo;{currentUser.serviceId}&rdquo; category will appear here
-            automatically.
+          <h2 className="text-lg font-bold text-navy-900 dark:text-white">No Pending Requests</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            New customer bookings matching your selected services will appear here automatically.
           </p>
         </div>
       ) : (
@@ -131,23 +140,27 @@ export function WorkerRequestsPage() {
               <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-navy-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white">
+                    <span className="rounded-lg bg-navy-900 px-2.5 py-0.5 font-mono text-xs font-bold text-white dark:bg-electric-600">
                       {req.bookingId}
                     </span>
-                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 border border-amber-200">
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
                       Pending Request
                     </span>
                     {req.requestedWorkerId === currentUser.id && (
-                      <span className="rounded-full bg-electric-50 px-2.5 py-0.5 text-xs font-bold text-electric-700">
+                      <span className="rounded-full bg-electric-50 px-2.5 py-0.5 text-xs font-bold text-electric-700 dark:bg-electric-500/20 dark:text-electric-300">
                         Direct Request for You
                       </span>
                     )}
                   </div>
 
-                  <h2 className="text-lg font-bold text-navy-900">{req.serviceName}</h2>
-                  <p className="text-sm text-slate-600">{req.problemDescription}</p>
+                  <h2 className="text-lg font-bold text-navy-900 dark:text-white">
+                    {req.serviceName}
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300">
+                    {req.problemDescription}
+                  </p>
 
-                  <div className="flex flex-wrap gap-4 pt-1 text-xs font-medium text-slate-500">
+                  <div className="flex flex-wrap gap-4 pt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                     <span className="flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5 text-electric-600" />
                       Area: {req.address?.area}, {req.address?.city}
@@ -164,10 +177,12 @@ export function WorkerRequestsPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-100 pt-4 lg:items-end lg:border-t-0 lg:pt-0">
+                <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-100 pt-4 dark:border-navy-800 lg:items-end lg:border-t-0 lg:pt-0">
                   <div className="text-left lg:text-right">
-                    <p className="text-[11px] font-medium text-slate-500">Estimated Payout (Demo)</p>
-                    <p className="text-xl font-extrabold text-emerald-700">
+                    <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      Estimated Payout
+                    </p>
+                    <p className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400">
                       {formatCurrency(req.estimatedServiceCharge)}
                     </p>
                   </div>
@@ -184,7 +199,7 @@ export function WorkerRequestsPage() {
                     <button
                       type="button"
                       onClick={() => handleReject(req.bookingId)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       Reject
@@ -208,58 +223,58 @@ export function WorkerRequestsPage() {
       {/* Request Details Modal */}
       {selectedRequest && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl sm:p-8">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl dark:border dark:border-navy-700 dark:bg-navy-900 sm:p-8">
             <div className="flex items-start justify-between">
               <div>
-                <span className="font-mono text-xs font-bold text-electric-600">
+                <span className="font-mono text-xs font-bold text-electric-600 dark:text-electric-400">
                   {selectedRequest.bookingId}
                 </span>
-                <h2 className="text-xl font-extrabold text-navy-900">
+                <h2 className="text-xl font-extrabold text-navy-900 dark:text-white">
                   {selectedRequest.serviceName} Request Details
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedRequest(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-surface-muted"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-surface-muted dark:hover:bg-navy-800"
                 aria-label="Close request details"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3 text-sm text-slate-700">
-              <div className="rounded-xl bg-surface-subtle p-3.5">
+            <div className="mt-4 space-y-3 text-sm text-slate-700 dark:text-slate-200">
+              <div className="rounded-xl bg-surface-subtle p-3.5 dark:bg-navy-950">
                 <p className="text-xs font-bold uppercase text-slate-400">Problem Description</p>
                 <p className="mt-1">{selectedRequest.problemDescription}</p>
                 {selectedRequest.additionalRequirements && (
-                  <p className="mt-2 text-xs text-slate-500">
+                  <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                     <strong>Notes:</strong> {selectedRequest.additionalRequirements}
                   </p>
                 )}
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl border border-slate-100 p-3">
+                <div className="rounded-xl border border-slate-100 p-3 dark:border-navy-800">
                   <p className="text-slate-400">General Area</p>
-                  <p className="mt-0.5 font-bold text-navy-900">
+                  <p className="mt-0.5 font-bold text-navy-900 dark:text-white">
                     {selectedRequest.address?.area}, {selectedRequest.address?.city}
                   </p>
                 </div>
-                <div className="rounded-xl border border-slate-100 p-3">
+                <div className="rounded-xl border border-slate-100 p-3 dark:border-navy-800">
                   <p className="text-slate-400">Schedule</p>
-                  <p className="mt-0.5 font-bold text-navy-900">
+                  <p className="mt-0.5 font-bold text-navy-900 dark:text-white">
                     {formatDate(selectedRequest.scheduledDate)} • {selectedRequest.scheduledTime}
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-navy-800">
               <button
                 type="button"
                 onClick={() => handleReject(selectedRequest.bookingId)}
-                className="flex-1 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100"
+                className="flex-1 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
               >
                 Reject Request
               </button>

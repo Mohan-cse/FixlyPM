@@ -75,6 +75,8 @@ create table if not exists public.worker_profiles (
 );
 
 alter table public.worker_profiles add column if not exists avatar_bg text not null default 'bg-electric-600';
+alter table public.worker_profiles add column if not exists service_ids text[] not null default '{}';
+alter table public.worker_profiles add column if not exists live_location jsonb;
 
 -- 4. BOOKINGS TABLE
 create table if not exists public.bookings (
@@ -106,6 +108,7 @@ create table if not exists public.bookings (
 
 alter table public.bookings add column if not exists image_attachment_name text not null default '';
 alter table public.bookings add column if not exists rejected_by_worker_ids uuid[] not null default '{}';
+alter table public.bookings add column if not exists completion_otp text not null default '';
 
 -- 5. REVIEWS TABLE
 create table if not exists public.reviews (
@@ -164,14 +167,18 @@ begin
 
   if safe_role = 'worker' then
     insert into public.worker_profiles (
-      id, service_id, profession, experience_years, service_area, description, skills, is_online
+      id, service_id, service_ids, profession, experience_years, service_area, description, skills, is_online
     )
     values (
       new.id,
       coalesce(nullif(new.raw_user_meta_data->>'service_id', ''), 'electrician'),
+      coalesce(
+        (select array_agg(x) from jsonb_array_elements_text(new.raw_user_meta_data->'service_ids') as x),
+        array[coalesce(nullif(new.raw_user_meta_data->>'service_id', ''), 'electrician')]
+      ),
       coalesce(nullif(new.raw_user_meta_data->>'profession', ''), 'Home Service Professional'),
       coalesce((new.raw_user_meta_data->>'experience_years')::int, 1),
-      coalesce(nullif(new.raw_user_meta_data->>'service_area', ''), 'Indiranagar'),
+      coalesce(nullif(new.raw_user_meta_data->>'service_area', ''), 'Chennai'),
       coalesce(new.raw_user_meta_data->>'description', ''),
       array[coalesce(nullif(new.raw_user_meta_data->>'profession', ''), 'Home Service')],
       true
@@ -339,7 +346,7 @@ create policy "Authorized users view bookings" on public.bookings for select
         select 1 from public.worker_profiles wp
         where wp.id = auth.uid()
           and wp.is_online = true
-          and wp.service_id = bookings.service_id
+          and (wp.service_id = bookings.service_id or bookings.service_id = any(wp.service_ids))
       )
     )
     or (auth.uid() = any(rejected_by_worker_ids))
@@ -437,7 +444,12 @@ begin
 end;
 $$;
 
-create or replace function public.advance_booking_status(p_booking_id uuid, p_next_status text)
+drop function if exists public.advance_booking_status(uuid, text);
+create or replace function public.advance_booking_status(
+  p_booking_id uuid,
+  p_next_status text,
+  p_otp text default null
+)
 returns public.bookings
 language plpgsql
 security definer set search_path = public
@@ -466,12 +478,18 @@ begin
     raise exception 'Invalid transition from "%" to "%".', v_booking.booking_status, p_next_status;
   end if;
 
+  if p_next_status = 'Completed' then
+    if coalesce(trim(p_otp), '') = '' or trim(p_otp) <> v_booking.completion_otp then
+      raise exception 'Invalid Completion OTP. Ask the customer for the 4-digit OTP shown on their booking page.';
+    end if;
+  end if;
+
   select full_name into v_worker_name from public.profiles where id = auth.uid();
   v_note := case p_next_status
     when 'Worker On The Way' then format('%s is travelling to your location.', coalesce(v_worker_name, 'Professional'))
     when 'Worker Arrived' then format('%s has arrived at your address.', coalesce(v_worker_name, 'Professional'))
     when 'Service In Progress' then 'Service work is currently in progress.'
-    when 'Completed' then 'Service marked completed.'
+    when 'Completed' then 'Service completed and verified with Customer OTP.'
     else format('Status updated to %s.', p_next_status)
   end;
 
@@ -558,7 +576,7 @@ grant select, update on public.notifications to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.accept_booking(uuid) to authenticated;
 grant execute on function public.reject_booking(uuid) to authenticated;
-grant execute on function public.advance_booking_status(uuid, text) to authenticated;
+grant execute on function public.advance_booking_status(uuid, text, text) to authenticated;
 grant execute on function public.cancel_booking(uuid, text) to authenticated;
 
 -- Enable Realtime safely (idempotent)

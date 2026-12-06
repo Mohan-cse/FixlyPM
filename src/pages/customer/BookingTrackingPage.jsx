@@ -9,9 +9,12 @@ import {
   AlertTriangle,
   Star,
   User,
+  KeyRound,
+  Navigation,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
+import { usePreferences } from '../../context/PreferencesContext'
 import { CANCELLABLE_STATUSES } from '../../utils/constants'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
@@ -31,6 +34,7 @@ export function BookingTrackingPage() {
   const { id } = useParams()
   const { currentUser } = useAuth()
   const { bookings, workers, cancelBooking } = useBooking()
+  const { liveLocationEnabled, liveCoords, t } = usePreferences()
 
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [feedback, setFeedback] = useState('')
@@ -42,8 +46,8 @@ export function BookingTrackingPage() {
   if (!booking) {
     return (
       <div className="mx-auto max-w-2xl card-base p-10 text-center">
-        <h1 className="text-xl font-bold text-navy-900">Booking Not Found</h1>
-        <p className="mt-2 text-sm text-slate-600">
+        <h1 className="text-xl font-bold text-navy-900 dark:text-white">Booking Not Found</h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           We could not find booking &ldquo;{id}&rdquo; under your customer account.
         </p>
         <Link to="/customer/bookings" className="btn-primary mt-5">
@@ -59,6 +63,7 @@ export function BookingTrackingPage() {
 
   const canCancel = CANCELLABLE_STATUSES.includes(booking.bookingStatus)
   const currentStageIndex = TIMELINE_STAGES.indexOf(booking.bookingStatus)
+  const activeCoords = booking.address?.coords || (liveLocationEnabled ? liveCoords : null)
 
   const handleCancel = async () => {
     const res = await cancelBooking(
@@ -79,19 +84,46 @@ export function BookingTrackingPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/customer/bookings"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-navy-900"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-navy-900 dark:text-slate-300 dark:hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to My Bookings
         </Link>
-        <span className="font-mono text-xs font-bold text-slate-500">
-          Simulated Status Timeline (No Live GPS)
+        <span className="font-mono text-xs font-bold text-slate-500 dark:text-slate-400">
+          Live Service Status Timeline
         </span>
       </div>
 
       {feedback && (
-        <div className="rounded-2xl border border-electric-200 bg-electric-50 p-4 text-sm font-semibold text-electric-900">
+        <div className="rounded-2xl border border-electric-200 bg-electric-50 p-4 text-sm font-semibold text-electric-900 dark:border-electric-500/30 dark:bg-electric-500/15 dark:text-electric-200">
           {feedback}
+        </div>
+      )}
+
+      {/* Customer Completion OTP Card (shown until Completed or Cancelled) */}
+      {!['Completed', 'Cancelled'].includes(booking.bookingStatus) && booking.completionOtp && (
+        <div className="rounded-2xl border-2 border-electric-500 bg-electric-50 p-5 shadow-sm dark:border-electric-400 dark:bg-navy-900">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-electric-600 text-white">
+                <KeyRound className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-electric-700 dark:text-electric-300">
+                  {t('otpTitle')}
+                </h2>
+                <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+                  {t('otpCustomerHint')}
+                </p>
+              </div>
+            </div>
+            <div className="rounded-xl bg-white px-5 py-2.5 text-center shadow-sm dark:bg-navy-950">
+              <p className="text-[10px] font-bold uppercase text-slate-400">Your OTP</p>
+              <p className="font-mono text-2xl font-extrabold tracking-[0.25em] text-navy-900 dark:text-white">
+                {booking.completionOtp}
+              </p>
+            </div>
+          </div>
         </div>
       )}
 
@@ -99,44 +131,63 @@ export function BookingTrackingPage() {
       <div className="card-base p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="font-mono text-xs font-bold text-electric-600">{booking.bookingId}</span>
-            <h1 className="mt-1 text-2xl font-extrabold text-navy-900">{booking.serviceName}</h1>
-            <p className="mt-1 text-sm text-slate-600">{booking.problemDescription}</p>
+            <span className="font-mono text-xs font-bold text-electric-600 dark:text-electric-400">
+              {booking.bookingId}
+            </span>
+            <h1 className="mt-1 text-2xl font-extrabold text-navy-900 dark:text-white">
+              {booking.serviceName}
+            </h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              {booking.problemDescription}
+            </p>
           </div>
           <StatusBadge status={booking.bookingStatus} className="px-3.5 py-1 text-sm" />
         </div>
 
-        <div className="mt-6 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3">
+        <div className="mt-6 grid gap-4 border-t border-slate-100 pt-5 dark:border-navy-800 sm:grid-cols-3">
           <div className="flex items-start gap-2.5 text-sm">
             <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
             <div>
-              <p className="text-xs text-slate-500">Scheduled Date &amp; Time</p>
-              <p className="font-semibold text-navy-900">{formatDate(booking.scheduledDate)}</p>
-              <p className="text-xs text-slate-600">{booking.scheduledTime}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Scheduled Date &amp; Time</p>
+              <p className="font-semibold text-navy-900 dark:text-white">
+                {formatDate(booking.scheduledDate)}
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-300">{booking.scheduledTime}</p>
             </div>
           </div>
 
           <div className="flex items-start gap-2.5 text-sm">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
             <div>
-              <p className="text-xs text-slate-500">Service Address</p>
-              <p className="font-semibold text-navy-900">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Service Address</p>
+              <p className="font-semibold text-navy-900 dark:text-white">
                 {booking.address?.building}, {booking.address?.area}
               </p>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 {booking.address?.street}, {booking.address?.city} - {booking.address?.pinCode}
               </p>
+              {activeCoords && (
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${activeCoords.lat}&mlon=${activeCoords.lng}#map=16/${activeCoords.lat}/${activeCoords.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-electric-600 hover:underline dark:text-electric-400"
+                >
+                  <Navigation className="h-3 w-3" />
+                  Live GPS Map ({activeCoords.lat}, {activeCoords.lng}) ↗
+                </a>
+              )}
             </div>
           </div>
 
           <div className="flex items-start gap-2.5 text-sm">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
             <div>
-              <p className="text-xs text-slate-500">Estimated Total</p>
-              <p className="text-lg font-extrabold text-navy-900">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Estimated Total</p>
+              <p className="text-lg font-extrabold text-navy-900 dark:text-white">
                 {formatCurrency(booking.estimatedPrice)}
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Service {formatCurrency(booking.estimatedServiceCharge)} + Fee{' '}
                 {formatCurrency(booking.demoPlatformFee)}
               </p>
@@ -147,12 +198,13 @@ export function BookingTrackingPage() {
 
       {/* Assigned Worker & Status Timeline */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Progress Timeline */}
         <div className="card-base p-6 lg:col-span-7">
-          <h2 className="text-base font-bold text-navy-900">Booking Progress Timeline</h2>
+          <h2 className="text-base font-bold text-navy-900 dark:text-white">
+            Booking Progress Timeline
+          </h2>
 
           {booking.bookingStatus === 'Cancelled' ? (
-            <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               <p className="font-bold">This booking was cancelled.</p>
               <p className="mt-1 text-xs">
                 You can book a new service anytime from the Services page.
@@ -173,7 +225,7 @@ export function BookingTrackingPage() {
                       className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                         isDone
                           ? 'bg-emerald-600 text-white'
-                          : 'border border-slate-300 bg-white text-slate-400'
+                          : 'border border-slate-300 bg-white text-slate-400 dark:border-navy-700 dark:bg-navy-950'
                       }`}
                     >
                       {isDone ? <CheckCircle2 className="h-3.5 w-3.5" /> : index + 1}
@@ -183,9 +235,9 @@ export function BookingTrackingPage() {
                         <p
                           className={`text-sm font-bold ${
                             isCurrent
-                              ? 'text-electric-700'
+                              ? 'text-electric-700 dark:text-electric-300'
                               : isDone
-                                ? 'text-navy-900'
+                                ? 'text-navy-900 dark:text-white'
                                 : 'text-slate-400'
                           }`}
                         >
@@ -198,7 +250,9 @@ export function BookingTrackingPage() {
                         )}
                       </div>
                       {historyItem && (
-                        <p className="mt-0.5 text-xs text-slate-600">{historyItem.note}</p>
+                        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                          {historyItem.note}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -211,28 +265,32 @@ export function BookingTrackingPage() {
         {/* Worker Info + Actions */}
         <div className="space-y-6 lg:col-span-5">
           <div className="card-base p-6">
-            <h2 className="text-base font-bold text-navy-900">Assigned Professional</h2>
+            <h2 className="text-base font-bold text-navy-900 dark:text-white">
+              Assigned Professional
+            </h2>
             {assignedWorker ? (
               <div className="mt-4 space-y-4">
                 <div className="flex items-center gap-3">
                   <WorkerAvatar worker={assignedWorker} size="md" />
                   <div>
-                    <p className="font-bold text-navy-900">{assignedWorker.name}</p>
-                    <p className="text-xs text-slate-500">{assignedWorker.profession}</p>
+                    <p className="font-bold text-navy-900 dark:text-white">{assignedWorker.name}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {assignedWorker.profession}
+                    </p>
                     <div className="mt-1">
                       <DemoVerifiedBadge />
                     </div>
                   </div>
                 </div>
-                <div className="rounded-xl bg-surface-subtle p-3 text-xs text-slate-600 space-y-1">
+                <div className="space-y-1 rounded-xl bg-surface-subtle p-3 text-xs text-slate-600 dark:bg-navy-950 dark:text-slate-300">
                   <p>
                     <strong>Experience:</strong> {assignedWorker.experienceYears} years
                   </p>
                   <p>
-                    <strong>Sample Rating:</strong> {assignedWorker.sampleRating} ★
+                    <strong>Rating:</strong> {assignedWorker.sampleRating} ★
                   </p>
                   <p>
-                    <strong>Service Area:</strong> {assignedWorker.serviceArea}
+                    <strong>Location:</strong> {assignedWorker.serviceArea}
                   </p>
                 </div>
                 <Link
@@ -243,23 +301,22 @@ export function BookingTrackingPage() {
                 </Link>
               </div>
             ) : (
-              <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-5 text-center">
+              <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-5 text-center dark:border-navy-700">
                 <User className="mx-auto h-7 w-7 text-slate-400" />
-                <p className="mt-2 text-sm font-semibold text-navy-800">
+                <p className="mt-2 text-sm font-semibold text-navy-800 dark:text-slate-200">
                   {booking.bookingStatus === 'Cancelled'
                     ? 'No worker assigned'
                     : 'Waiting for a worker to accept'}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Once a worker accepts in the Worker Portal, their details appear here automatically.
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Once a professional accepts your request, their details appear here live.
                 </p>
               </div>
             )}
           </div>
 
-          {/* Actions Card */}
-          <div className="card-base p-6 space-y-3">
-            <h2 className="text-base font-bold text-navy-900">Booking Actions</h2>
+          <div className="card-base space-y-3 p-6">
+            <h2 className="text-base font-bold text-navy-900 dark:text-white">Booking Actions</h2>
 
             {booking.bookingStatus === 'Completed' && !booking.review && (
               <Link to="/customer/reviews" className="btn-primary w-full text-xs">
@@ -269,7 +326,7 @@ export function BookingTrackingPage() {
             )}
 
             {booking.review && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
                 <p className="font-bold">Your Review ({booking.review.rating} ★)</p>
                 <p className="mt-1">{booking.review.comment}</p>
               </div>
@@ -279,15 +336,15 @@ export function BookingTrackingPage() {
               <button
                 type="button"
                 onClick={() => setConfirmCancel(true)}
-                className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100"
+                className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
               >
                 Cancel Booking
               </button>
             )}
 
             {canCancel && confirmCancel && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-4 space-y-3">
-                <div className="flex items-start gap-2 text-xs text-red-800">
+              <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-500/30 dark:bg-red-500/10">
+                <div className="flex items-start gap-2 text-xs text-red-800 dark:text-red-200">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>Are you sure you want to cancel booking {booking.bookingId}?</span>
                 </div>
@@ -313,7 +370,7 @@ export function BookingTrackingPage() {
             {!canCancel &&
               booking.bookingStatus !== 'Completed' &&
               booking.bookingStatus !== 'Cancelled' && (
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Cancellation is disabled once the professional has arrived or started service.
                 </p>
               )}

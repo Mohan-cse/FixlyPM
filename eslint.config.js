@@ -27,7 +27,10 @@ export default [
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': [
         'warn',
-        { allowConstantExport: true, allowExportNames: ['useAuth', 'useBooking', 'useNotifications'] },
+        {
+          allowConstantExport: true,
+          allowExportNames: ['useAuth', 'useBooking', 'useNotifications', 'usePreferences'],
+        },
       ],
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^[A-Z_]' }],
     },

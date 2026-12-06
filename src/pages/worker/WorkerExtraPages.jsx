@@ -8,11 +8,14 @@ import {
   CheckCheck,
   AlertCircle,
   Power,
+  MapPin,
+  CheckSquare,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { useNotifications } from '../../context/NotificationContext'
-import { DEMO_SERVICE_AREAS } from '../../data/services'
+import { usePreferences } from '../../context/PreferencesContext'
+import { SettingsPanel } from '../../components/common/SettingsPanel'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
 import { formatCurrency, formatDate, formatDateTime, getTodayInputDate } from '../../utils/formatters'
 
@@ -43,76 +46,80 @@ export function WorkerEarningsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">Earnings Overview (Demo Data)</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Sample earnings computed from your completed demo bookings. Not actual payouts or real
-            money.
-          </p>
-        </div>
-        <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
-          Simulated Demo Figures Only
-        </span>
+      <div>
+        <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">
+          Earnings Overview
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Summary of your completed jobs and service payouts.
+        </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="card-base p-5">
           <IndianRupee className="h-5 w-5 text-electric-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
             {formatCurrency(todayEarnings)}
           </p>
-          <p className="text-xs font-medium text-slate-500">Today&apos;s Demo Earnings</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Today&apos;s Earnings
+          </p>
         </div>
         <div className="card-base p-5">
           <TrendingUp className="h-5 w-5 text-electric-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
             {formatCurrency(weeklyEarnings)}
           </p>
-          <p className="text-xs font-medium text-slate-500">Last 7 Days (Demo)</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Last 7 Days</p>
         </div>
         <div className="card-base p-5">
           <IndianRupee className="h-5 w-5 text-emerald-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
             {formatCurrency(monthlyEarnings)}
           </p>
-          <p className="text-xs font-medium text-slate-500">Monthly Demo Total</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Earnings</p>
         </div>
         <div className="card-base p-5">
           <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-          <p className="mt-3 text-2xl font-extrabold text-navy-900">{completedJobs.length}</p>
-          <p className="text-xs font-medium text-slate-500">Completed Demo Jobs</p>
+          <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
+            {completedJobs.length}
+          </p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Completed Jobs</p>
         </div>
       </div>
 
       <div className="card-base p-6">
-        <h2 className="text-lg font-bold text-navy-900">Demo Earnings History</h2>
+        <h2 className="text-lg font-bold text-navy-900 dark:text-white">Earnings History</h2>
         {completedJobs.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-500">
-            Complete an assigned job in &ldquo;My Jobs&rdquo; to see sample earnings logged here.
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+            Complete an assigned job using the customer&apos;s OTP to see earnings logged here.
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[540px] text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500 dark:border-navy-700 dark:text-slate-400">
                   <th className="pb-3 font-semibold">Booking ID</th>
                   <th className="pb-3 font-semibold">Service</th>
                   <th className="pb-3 font-semibold">Customer</th>
                   <th className="pb-3 font-semibold">Date</th>
-                  <th className="pb-3 font-semibold text-right">Demo Amount</th>
+                  <th className="pb-3 font-semibold text-right">Amount</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
                 {completedJobs.map((job) => (
                   <tr key={job.bookingId}>
-                    <td className="py-3 font-mono text-xs font-bold text-navy-900">
+                    <td className="py-3 font-mono text-xs font-bold text-navy-900 dark:text-white">
                       {job.bookingId}
                     </td>
-                    <td className="py-3 font-semibold text-navy-900">{job.serviceName}</td>
-                    <td className="py-3 text-slate-600">{job.customerName}</td>
-                    <td className="py-3 text-xs text-slate-500">{formatDate(job.scheduledDate)}</td>
-                    <td className="py-3 text-right font-bold text-emerald-700">
+                    <td className="py-3 font-semibold text-navy-900 dark:text-white">
+                      {job.serviceName}
+                    </td>
+                    <td className="py-3 text-slate-600 dark:text-slate-300">{job.customerName}</td>
+                    <td className="py-3 text-xs text-slate-500 dark:text-slate-400">
+                      {formatDate(job.scheduledDate)}
+                    </td>
+                    <td className="py-3 text-right font-bold text-emerald-700 dark:text-emerald-400">
                       {formatCurrency(job.estimatedServiceCharge)}
                     </td>
                   </tr>
@@ -128,27 +135,70 @@ export function WorkerEarningsPage() {
 
 export function WorkerProfilePage() {
   const { currentUser, updateCurrentProfile } = useAuth()
+  const { services } = useBooking()
+  const { requestCurrentLocation, locating } = usePreferences()
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
+
+  const initialServiceIds =
+    currentUser?.serviceIds && currentUser.serviceIds.length > 0
+      ? currentUser.serviceIds
+      : currentUser?.serviceId
+        ? [currentUser.serviceId]
+        : ['electrician']
 
   const [form, setForm] = useState({
     name: currentUser?.name || '',
     profession: currentUser?.profession || '',
     experienceYears: String(currentUser?.experienceYears ?? 1),
-    serviceArea: currentUser?.serviceArea || DEMO_SERVICE_AREAS[0],
+    serviceArea: currentUser?.serviceArea || '',
+    serviceIds: initialServiceIds,
     skillsText: (currentUser?.skills || []).join(', '),
     estimatedPrice: String(currentUser?.estimatedPrice ?? 299),
-    description: currentUser?.description || '',
     avatarBg: currentUser?.avatarBg || 'bg-electric-600',
   })
 
-  const handleSubmit = (e) => {
+  const allSelected = services.length > 0 && services.every((s) => form.serviceIds.includes(s.id))
+
+  const toggleService = (id) => {
+    setForm((prev) => ({
+      ...prev,
+      serviceIds: prev.serviceIds.includes(id)
+        ? prev.serviceIds.filter((s) => s !== id)
+        : [...prev.serviceIds, id],
+    }))
+  }
+
+  const toggleAll = () => {
+    setForm((prev) => ({
+      ...prev,
+      serviceIds: allSelected ? [] : services.map((s) => s.id),
+    }))
+  }
+
+  const handleDetectLocation = async () => {
+    const res = await requestCurrentLocation()
+    if (res.ok && res.coords) {
+      setForm((prev) => ({
+        ...prev,
+        serviceArea: prev.serviceArea.trim()
+          ? `${prev.serviceArea.trim()} (${res.coords.lat}, ${res.coords.lng})`
+          : `GPS: ${res.coords.lat}, ${res.coords.lng}`,
+      }))
+    }
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setSaved(false)
     setError('')
 
-    if (!form.name.trim() || !form.profession.trim()) {
-      setError('Name and profession title are required.')
+    if (!form.name.trim() || !form.profession.trim() || !form.serviceArea.trim()) {
+      setError('Name, profession title, and location are required.')
+      return
+    }
+    if (form.serviceIds.length === 0) {
+      setError('Select at least one service category.')
       return
     }
 
@@ -157,14 +207,14 @@ export function WorkerProfilePage() {
       .map((s) => s.trim())
       .filter(Boolean)
 
-    updateCurrentProfile({
+    await updateCurrentProfile({
       name: form.name.trim(),
       profession: form.profession.trim(),
       experienceYears: Math.max(0, Number(form.experienceYears) || 0),
       serviceArea: form.serviceArea.trim(),
+      serviceIds: form.serviceIds,
       skills: skillsArray.length > 0 ? skillsArray : ['Home Repair'],
       estimatedPrice: Math.max(99, Number(form.estimatedPrice) || 299),
-      description: form.description.trim(),
       avatarBg: form.avatarBg,
     })
     setSaved(true)
@@ -173,40 +223,46 @@ export function WorkerProfilePage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-navy-900">Professional Profile</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Changes here update how customers see your profile in worker search &amp; booking.
+        <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">
+          Professional Profile
+        </h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+          Changes here update how customers see your profile and which service requests you receive.
         </p>
       </div>
 
       <div className="card-base p-6 sm:p-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5 dark:border-navy-800">
           <div className="flex items-center gap-4">
             <WorkerAvatar worker={{ ...currentUser, avatarBg: form.avatarBg }} size="lg" />
             <div>
-              <p className="text-lg font-extrabold text-navy-900">{currentUser?.name}</p>
-              <p className="text-xs text-slate-500">Demo Worker ID: {currentUser?.id}</p>
+              <p className="text-lg font-extrabold text-navy-900 dark:text-white">
+                {currentUser?.name}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{currentUser?.email}</p>
             </div>
           </div>
           <DemoVerifiedBadge />
         </div>
 
         {error && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
             <AlertCircle className="h-4 w-4" />
             {error}
           </div>
         )}
         {saved && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">
+          <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200">
             <CheckCircle2 className="h-4 w-4" />
-            Worker profile updated in shared state!
+            Worker profile updated!
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy-800">Full Name</label>
+            <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+              Full Name
+            </label>
             <input
               type="text"
               required
@@ -217,7 +273,7 @@ export function WorkerProfilePage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy-800">
+            <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
               Profession Title
             </label>
             <input
@@ -230,7 +286,7 @@ export function WorkerProfilePage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy-800">
+            <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
               Years of Experience
             </label>
             <input
@@ -244,23 +300,33 @@ export function WorkerProfilePage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy-800">Service Area</label>
-            <select
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Work Location
+              </label>
+              <button
+                type="button"
+                onClick={handleDetectLocation}
+                disabled={locating}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-electric-600 hover:underline dark:text-electric-400"
+              >
+                <MapPin className="h-3 w-3" />
+                {locating ? 'Locating...' : 'Use GPS'}
+              </button>
+            </div>
+            <input
+              type="text"
+              required
               value={form.serviceArea}
               onChange={(e) => setForm({ ...form, serviceArea: e.target.value })}
+              placeholder="Type your city or neighborhood"
               className="input-base"
-            >
-              {DEMO_SERVICE_AREAS.map((area) => (
-                <option key={area} value={area}>
-                  {area}
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy-800">
-              Estimated Base Charge (₹)
+            <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+              Starting Charge (₹)
             </label>
             <input
               type="number"
@@ -272,7 +338,7 @@ export function WorkerProfilePage() {
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm font-semibold text-navy-800">
+            <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
               Avatar Badge Color
             </label>
             <select
@@ -289,7 +355,43 @@ export function WorkerProfilePage() {
           </div>
 
           <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-sm font-semibold text-navy-800">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Service Access ({form.serviceIds.length} / {services.length})
+              </label>
+              <button
+                type="button"
+                onClick={toggleAll}
+                className="btn-secondary px-3 py-1 text-xs"
+              >
+                <CheckSquare className="h-3.5 w-3.5 text-electric-600" />
+                {allSelected ? 'All Services Active ✓' : 'Select All Services'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {services.map((srv) => {
+                const checked = form.serviceIds.includes(srv.id)
+                return (
+                  <button
+                    key={srv.id}
+                    type="button"
+                    onClick={() => toggleService(srv.id)}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold ${
+                      checked
+                        ? 'border-electric-600 bg-electric-50 text-electric-700 dark:bg-electric-600/20 dark:text-electric-300'
+                        : 'border-slate-200 text-slate-600 dark:border-navy-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <span>{checked ? '✓' : '○'}</span>
+                    <span className="truncate">{srv.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
               Skills (comma-separated)
             </label>
             <input
@@ -297,18 +399,6 @@ export function WorkerProfilePage() {
               value={form.skillsText}
               onChange={(e) => setForm({ ...form, skillsText: e.target.value })}
               placeholder="e.g. Circuit Faults, MCB Panels, Lighting"
-              className="input-base"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-sm font-semibold text-navy-800">
-              Professional Description
-            </label>
-            <textarea
-              rows={3}
-              value={form.description}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="input-base"
             />
           </div>
@@ -334,8 +424,10 @@ export function WorkerNotificationsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">Worker Notifications</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">
+            Worker Notifications
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
             Incoming booking alerts and cancellation notices.
           </p>
         </div>
@@ -354,7 +446,9 @@ export function WorkerNotificationsPage() {
       {list.length === 0 ? (
         <div className="card-base p-10 text-center">
           <Bell className="mx-auto h-8 w-8 text-slate-400" />
-          <p className="mt-2 text-sm font-bold text-navy-900">No worker notifications yet</p>
+          <p className="mt-2 text-sm font-bold text-navy-900 dark:text-white">
+            No worker notifications yet
+          </p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -362,15 +456,17 @@ export function WorkerNotificationsPage() {
             <div
               key={item.id}
               className={`card-base flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center ${
-                !item.read ? 'border-electric-200 bg-electric-50/40' : ''
+                !item.read
+                  ? 'border-electric-200 bg-electric-50/40 dark:border-electric-500/40 dark:bg-electric-500/10'
+                  : ''
               }`}
             >
               <div>
-                <p className="text-sm font-bold text-navy-900">{item.title}</p>
-                <p className="mt-1 text-xs text-slate-600">{item.message}</p>
+                <p className="text-sm font-bold text-navy-900 dark:text-white">{item.title}</p>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{item.message}</p>
                 <p className="mt-1 text-[11px] text-slate-400">{formatDateTime(item.createdAt)}</p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex shrink-0 items-center gap-2">
                 {!item.read && (
                   <button
                     type="button"
@@ -397,34 +493,29 @@ export function WorkerSettingsPage() {
   const { toggleWorkerAvailability } = useBooking()
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-navy-900">Worker Settings</h1>
-        <p className="mt-1 text-sm text-slate-600">Availability &amp; demo environment notes.</p>
-      </div>
-
-      <div className="card-base p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-navy-900">Accepting New Booking Requests</h2>
-            <p className="text-xs text-slate-500">
-              Currently {currentUser?.isOnline ? 'Online' : 'Offline'} in shared demo state.
-            </p>
+    <div className="mx-auto max-w-3xl">
+      <SettingsPanel
+        extraSection={
+          <div className="card-base flex items-center justify-between p-6">
+            <div>
+              <h2 className="text-base font-bold text-navy-900 dark:text-white">
+                Accepting New Booking Requests
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Currently {currentUser?.isOnline ? 'Online & Accepting' : 'Offline'}.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => currentUser && toggleWorkerAvailability(currentUser.id)}
+              className="btn-primary text-xs"
+            >
+              <Power className="h-4 w-4" />
+              Toggle Availability
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => currentUser && toggleWorkerAvailability(currentUser.id)}
-            className="btn-primary text-xs"
-          >
-            <Power className="h-4 w-4" />
-            Toggle Availability
-          </button>
-        </div>
-        <p className="border-t border-slate-100 pt-4 text-xs text-slate-500">
-          Note: All data is persisted locally in your browser&apos;s LocalStorage for demonstration.
-          Multi-device dispatch synchronization requires a future backend service.
-        </p>
-      </div>
+        }
+      />
     </div>
   )
 }

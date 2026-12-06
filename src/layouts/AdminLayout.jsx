@@ -22,7 +22,7 @@ export function AdminLayout() {
             </Link>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-electric-600/20 px-3 py-1 text-xs font-bold text-electric-300">
               <Shield className="h-3.5 w-3.5" />
-              Admin Demo Console
+              Admin Console
             </span>
           </div>
           <div className="flex items-center gap-3">

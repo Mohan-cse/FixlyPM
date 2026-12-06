@@ -8,15 +8,17 @@ import {
   CheckCircle2,
   AlertCircle,
   ShieldCheck,
-  ShieldAlert,
+  MapPin,
+  CheckSquare,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
-import { DEMO_SERVICE_AREAS } from '../../data/services'
+import { usePreferences } from '../../context/PreferencesContext'
 import { FixlyLogo } from '../../components/common/FixlyLogo'
 
 export function WorkerLoginPage() {
   const { loginWorker, loginAsDemoWorker, isSupabaseConfigured } = useAuth()
+  const { t } = usePreferences()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -41,7 +43,7 @@ export function WorkerLoginPage() {
     navigate(from, { replace: true })
   }
 
-  const handleDemoWorker = () => {
+  const handleQuickWorker = () => {
     const res = loginAsDemoWorker('wrk-101')
     if (res.ok) {
       navigate(from, { replace: true })
@@ -59,30 +61,13 @@ export function WorkerLoginPage() {
             <Briefcase className="h-3.5 w-3.5" />
             Service Professional Portal
           </span>
-          <h1 className="mt-3 text-2xl font-extrabold">Worker Sign In</h1>
+          <h1 className="mt-3 text-2xl font-extrabold">{t('navWorkerLogin')}</h1>
           <p className="mt-1 text-sm text-slate-300">
-            Manage availability, accept nearby customer bookings, and track jobs.
+            Manage availability, accept nearby customer bookings, and complete jobs via OTP.
           </p>
         </div>
 
         <div className="rounded-2xl border border-navy-800 bg-navy-900 p-6 shadow-xl sm:p-8">
-          <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-navy-700 bg-navy-800/80 p-3.5 text-xs text-slate-300">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-electric-400" />
-            <span>
-              {isSupabaseConfigured ? (
-                <>
-                  <strong>Supabase Live Auth:</strong> Sign in with your registered worker email and
-                  password.
-                </>
-              ) : (
-                <>
-                  <strong>Demo Auth Notice:</strong> Frontend-only demo login. No real passwords
-                  are stored in LocalStorage.
-                </>
-              )}
-            </span>
-          </div>
-
           {error && (
             <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs font-medium text-red-200">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -93,7 +78,7 @@ export function WorkerLoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label htmlFor="wrk-id" className="mb-1.5 block text-sm font-semibold text-slate-200">
-                Email or Mobile Number
+                Email Address
               </label>
               <input
                 id="wrk-id"
@@ -101,7 +86,7 @@ export function WorkerLoginPage() {
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="rajesh.worker@fixlypm.demo or 9800011001"
+                placeholder="you@example.com"
                 className="w-full rounded-xl border border-navy-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-electric-500 focus:outline-none"
               />
             </div>
@@ -117,7 +102,7 @@ export function WorkerLoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter at least 6 characters"
+                  placeholder="Enter your password"
                   className="w-full rounded-xl border border-navy-700 bg-navy-950 px-3.5 py-2.5 pr-10 text-sm text-white placeholder:text-slate-500 focus:border-electric-500 focus:outline-none"
                 />
                 <button
@@ -141,17 +126,17 @@ export function WorkerLoginPage() {
             <>
               <div className="my-5 flex items-center gap-3">
                 <div className="h-px flex-1 bg-navy-800" />
-                <span className="text-xs font-medium text-slate-400">OR QUICK DEMO</span>
+                <span className="text-xs font-medium text-slate-400">QUICK ACCESS</span>
                 <div className="h-px flex-1 bg-navy-800" />
               </div>
 
               <button
                 type="button"
-                onClick={handleDemoWorker}
+                onClick={handleQuickWorker}
                 className="flex w-full items-center justify-center gap-2 rounded-xl border border-navy-700 bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-navy-700"
               >
                 <Briefcase className="h-4 w-4 text-electric-400" />
-                One-Click Demo Worker (Rajesh • Electrician)
+                Continue as Rajesh Sharma (Electrician)
               </button>
             </>
           )}
@@ -171,8 +156,9 @@ export function WorkerLoginPage() {
 }
 
 export function WorkerRegisterPage() {
-  const { registerWorker, isSupabaseConfigured } = useAuth()
+  const { registerWorker } = useAuth()
   const { services } = useBooking()
+  const { requestCurrentLocation, locating } = usePreferences()
   const navigate = useNavigate()
 
   const [form, setForm] = useState({
@@ -181,24 +167,46 @@ export function WorkerRegisterPage() {
     mobile: '',
     password: '',
     confirmPassword: '',
-    serviceId: services[0]?.id || 'electrician',
-    profession: 'Certified Electrician',
-    experienceYears: '3',
-    serviceArea: DEMO_SERVICE_AREAS[0],
-    description: '',
+    profession: 'Home Service Professional',
+    experienceYears: '2',
+    location: '',
+    selectedServiceIds: services[0]?.id ? [services[0].id] : ['electrician'],
   })
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
-  const handleServiceChange = (serviceId) => {
-    const srv = services.find((s) => s.id === serviceId)
+  const allSelected =
+    services.length > 0 && services.every((srv) => form.selectedServiceIds.includes(srv.id))
+
+  const toggleService = (id) => {
+    setForm((prev) => {
+      const exists = prev.selectedServiceIds.includes(id)
+      const next = exists
+        ? prev.selectedServiceIds.filter((s) => s !== id)
+        : [...prev.selectedServiceIds, id]
+      return { ...prev, selectedServiceIds: next }
+    })
+  }
+
+  const toggleAllServices = () => {
     setForm((prev) => ({
       ...prev,
-      serviceId,
-      profession: srv ? `${srv.name} Specialist` : prev.profession,
+      selectedServiceIds: allSelected ? [] : services.map((s) => s.id),
     }))
+  }
+
+  const handleDetectLocation = async () => {
+    const res = await requestCurrentLocation()
+    if (res.ok && res.coords) {
+      setForm((prev) => ({
+        ...prev,
+        location: prev.location.trim()
+          ? `${prev.location.trim()} (${res.coords.lat}, ${res.coords.lng})`
+          : `GPS: ${res.coords.lat}, ${res.coords.lng}`,
+      }))
+    }
   }
 
   const handleSubmit = async (e) => {
@@ -217,16 +225,20 @@ export function WorkerRegisterPage() {
       setError('Please enter a valid 10-digit mobile number.')
       return
     }
+    if (!form.location.trim()) {
+      setError('Please enter your work location or area.')
+      return
+    }
+    if (form.selectedServiceIds.length === 0) {
+      setError('Please select at least one service (or click Select All Services).')
+      return
+    }
     if (form.password.length < 6) {
       setError('Password must be at least 6 characters long.')
       return
     }
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match.')
-      return
-    }
-    if (form.description.trim().length < 15) {
-      setError('Please add a brief professional description (at least 15 characters).')
       return
     }
 
@@ -236,11 +248,11 @@ export function WorkerRegisterPage() {
       email: form.email,
       mobile: form.mobile,
       password: form.password,
-      serviceId: form.serviceId,
+      serviceId: form.selectedServiceIds[0],
+      serviceIds: form.selectedServiceIds,
       profession: form.profession,
       experienceYears: form.experienceYears,
-      serviceArea: form.serviceArea,
-      description: form.description,
+      serviceArea: form.location,
     })
     setSubmitting(false)
 
@@ -254,11 +266,7 @@ export function WorkerRegisterPage() {
       return
     }
 
-    setSuccess(
-      isSupabaseConfigured
-        ? 'Worker profile created in Supabase! Redirecting...'
-        : 'Demo worker onboarding complete! Assigned "Demo Verified (Sample)" status. Redirecting...'
-    )
+    setSuccess('Worker account created! Redirecting to your Worker Console...')
     setTimeout(() => navigate('/worker/dashboard', { replace: true }), 800)
   }
 
@@ -270,10 +278,10 @@ export function WorkerRegisterPage() {
             <FixlyLogo size="lg" darkText={false} />
           </Link>
           <h1 className="mt-5 text-2xl font-extrabold sm:text-3xl">
-            Professional Onboarding — Join FixlyPM
+            Worker Registration — Join FixlyPM
           </h1>
           <p className="mt-1 text-sm text-slate-300">
-            Create your worker profile to receive simulated booking requests in your service area.
+            Enter your location and select the services you offer (including All Services access).
           </p>
         </div>
 
@@ -281,10 +289,10 @@ export function WorkerRegisterPage() {
           <div className="mb-6 flex items-start gap-3 rounded-xl border border-electric-500/30 bg-electric-600/10 p-4 text-xs text-electric-200">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-electric-400" />
             <div>
-              <p className="font-bold text-white">Demo Verification Status Notice</p>
+              <p className="font-bold text-white">Quick Onboarding &amp; Multi-Service Access</p>
               <p className="mt-0.5 text-slate-300">
-                New demo workers receive a sample &ldquo;Demo Verified&rdquo; label for frontend
-                testing. No real background check or identity verification occurs here.
+                Type your work location freely and select individual services or grant access to all
+                available service categories.
               </p>
             </div>
           </div>
@@ -317,13 +325,15 @@ export function WorkerRegisterPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-200">Email</label>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-200">
+                Email Address
+              </label>
               <input
                 type="email"
                 required
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="worker@example.com"
+                placeholder="you@gmail.com"
                 className="w-full rounded-xl border border-navy-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-electric-500 focus:outline-none"
               />
             </div>
@@ -345,23 +355,6 @@ export function WorkerRegisterPage() {
 
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-200">
-                Service Category
-              </label>
-              <select
-                value={form.serviceId}
-                onChange={(e) => handleServiceChange(e.target.value)}
-                className="w-full rounded-xl border border-navy-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white focus:border-electric-500 focus:outline-none"
-              >
-                {services.map((srv) => (
-                  <option key={srv.id} value={srv.id}>
-                    {srv.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-200">
                 Profession Title
               </label>
               <input
@@ -369,7 +362,7 @@ export function WorkerRegisterPage() {
                 required
                 value={form.profession}
                 onChange={(e) => setForm({ ...form, profession: e.target.value })}
-                placeholder="e.g. Senior Electrician"
+                placeholder="e.g. Multi-Service Technician"
                 className="w-full rounded-xl border border-navy-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-electric-500 focus:outline-none"
               />
             </div>
@@ -389,35 +382,80 @@ export function WorkerRegisterPage() {
               />
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-slate-200">
-                Primary Service Area
-              </label>
-              <select
-                value={form.serviceArea}
-                onChange={(e) => setForm({ ...form, serviceArea: e.target.value })}
-                className="w-full rounded-xl border border-navy-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white focus:border-electric-500 focus:outline-none"
-              >
-                {DEMO_SERVICE_AREAS.map((area) => (
-                  <option key={area} value={area}>
-                    {area}
-                  </option>
-                ))}
-              </select>
-            </div>
-
+            {/* Worker Location (Free Text Typing + GPS) */}
             <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-sm font-semibold text-slate-200">
-                Short Professional Description
-              </label>
-              <textarea
-                rows={3}
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label className="block text-sm font-semibold text-slate-200">
+                  Worker Location (Type your city / area)
+                </label>
+                <button
+                  type="button"
+                  onClick={handleDetectLocation}
+                  disabled={locating}
+                  className="inline-flex items-center gap-1 rounded-lg bg-navy-800 px-2.5 py-1 text-xs font-semibold text-electric-300 hover:bg-navy-700"
+                >
+                  <MapPin className="h-3.5 w-3.5" />
+                  {locating ? 'Locating...' : 'Use Live GPS'}
+                </button>
+              </div>
+              <input
+                type="text"
                 required
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Describe your specialization, tools, and typical home repair jobs..."
+                value={form.location}
+                onChange={(e) => setForm({ ...form, location: e.target.value })}
+                placeholder="Type your exact work area, town, or city..."
                 className="w-full rounded-xl border border-navy-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-electric-500 focus:outline-none"
               />
+            </div>
+
+            {/* Service Access Multi-Select + All Services Option */}
+            <div className="sm:col-span-2">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-sm font-semibold text-slate-200">
+                  Service Access ({form.selectedServiceIds.length} / {services.length} selected)
+                </label>
+                <button
+                  type="button"
+                  onClick={toggleAllServices}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                    allSelected
+                      ? 'bg-emerald-500 text-navy-950'
+                      : 'bg-electric-600 text-white hover:bg-electric-700'
+                  }`}
+                >
+                  <CheckSquare className="h-3.5 w-3.5" />
+                  {allSelected ? 'All Services Selected ✓' : 'Select All Services'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {services.map((srv) => {
+                  const checked = form.selectedServiceIds.includes(srv.id)
+                  return (
+                    <button
+                      key={srv.id}
+                      type="button"
+                      onClick={() => toggleService(srv.id)}
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                        checked
+                          ? 'border-electric-500 bg-electric-600/20 text-white'
+                          : 'border-navy-700 bg-navy-950 text-slate-300 hover:border-navy-500'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                          checked
+                            ? 'border-electric-400 bg-electric-500 text-white'
+                            : 'border-navy-600'
+                        }`}
+                      >
+                        {checked && '✓'}
+                      </span>
+                      <span className="truncate">{srv.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
 
             <div>
@@ -458,11 +496,7 @@ export function WorkerRegisterPage() {
 
             <div className="pt-2 sm:col-span-2">
               <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
-                {submitting
-                  ? 'Creating Worker Account...'
-                  : isSupabaseConfigured
-                    ? 'Complete Worker Onboarding'
-                    : 'Complete Worker Onboarding (Demo)'}
+                {submitting ? 'Creating Worker Account...' : 'Create Worker Account'}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { PreferencesProvider } from './context/PreferencesContext'
 import { NotificationProvider } from './context/NotificationContext'
 import { BookingProvider } from './context/BookingContext'
 import { AuthProvider } from './context/AuthContext'
@@ -45,10 +46,11 @@ import { AdminLoginPage, AdminDashboardPage } from './pages/admin/AdminPages'
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <NotificationProvider>
-        <BookingProvider>
-          <AuthProvider>
-            <Routes>
+      <PreferencesProvider>
+        <NotificationProvider>
+          <BookingProvider>
+            <AuthProvider>
+              <Routes>
               {/* Public Website Routes */}
               <Route element={<PublicLayout />}>
                 <Route path="/" element={<HomePage />} />
@@ -160,10 +162,11 @@ export default function App() {
               <Route element={<PublicLayout />}>
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
-            </Routes>
-          </AuthProvider>
-        </BookingProvider>
-      </NotificationProvider>
+              </Routes>
+            </AuthProvider>
+          </BookingProvider>
+        </NotificationProvider>
+      </PreferencesProvider>
     </BrowserRouter>
   )
 }

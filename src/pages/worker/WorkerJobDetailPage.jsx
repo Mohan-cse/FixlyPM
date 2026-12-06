@@ -9,14 +9,16 @@ import {
   Calendar,
   Clock,
   AlertCircle,
+  KeyRound,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
+import { usePreferences } from '../../context/PreferencesContext'
 import { ALLOWED_WORKER_TRANSITIONS } from '../../utils/constants'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters'
 
-const WORKER_PROGRESS_ACTIONS = [
+const WORKER_STEP_ACTIONS = [
   {
     requiredStatus: 'Accepted',
     nextStatus: 'Worker On The Way',
@@ -35,26 +37,23 @@ const WORKER_PROGRESS_ACTIONS = [
     label: 'Start Service',
     icon: Play,
   },
-  {
-    requiredStatus: 'Service In Progress',
-    nextStatus: 'Completed',
-    label: 'Mark Completed',
-    icon: CheckCircle2,
-  },
 ]
 
 export function WorkerJobDetailPage() {
   const { id } = useParams()
   const { currentUser } = useAuth()
   const { bookings, acceptBooking, advanceBookingStatus } = useBooking()
+  const { t } = usePreferences()
+  const [otpInput, setOtpInput] = useState('')
   const [feedback, setFeedback] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const job = bookings.find((b) => b.bookingId === id)
 
   if (!job) {
     return (
       <div className="mx-auto max-w-2xl card-base p-10 text-center">
-        <h1 className="text-xl font-bold text-navy-900">Job Not Found</h1>
+        <h1 className="text-xl font-bold text-navy-900 dark:text-white">Job Not Found</h1>
         <Link to="/worker/jobs" className="btn-primary mt-5">
           Back to My Jobs
         </Link>
@@ -64,9 +63,13 @@ export function WorkerJobDetailPage() {
 
   const isPendingUnassigned = job.bookingStatus === 'Pending' && !job.workerId
   const isAssignedToMe = job.workerId === currentUser?.id
+  const expectedNextStatus = ALLOWED_WORKER_TRANSITIONS[job.bookingStatus]
+  const customerCoords = job.address?.coords || null
 
   const handleAccept = async () => {
+    setSubmitting(true)
     const res = await acceptBooking(job.bookingId, currentUser.id)
+    setSubmitting(false)
     setFeedback(
       res.ok
         ? { type: 'success', text: 'Job accepted! You can now start travelling.' }
@@ -75,7 +78,9 @@ export function WorkerJobDetailPage() {
   }
 
   const handleStepAction = async (nextStatus) => {
+    setSubmitting(true)
     const res = await advanceBookingStatus(job.bookingId, currentUser.id, nextStatus)
+    setSubmitting(false)
     setFeedback(
       res.ok
         ? { type: 'success', text: `Job status updated to "${nextStatus}". Customer notified.` }
@@ -83,13 +88,27 @@ export function WorkerJobDetailPage() {
     )
   }
 
-  const expectedNextStatus = ALLOWED_WORKER_TRANSITIONS[job.bookingStatus]
+  const handleOtpComplete = async (e) => {
+    e.preventDefault()
+    if (otpInput.trim().length !== 4) {
+      setFeedback({ type: 'error', text: 'Please enter the 4-digit OTP from the customer.' })
+      return
+    }
+    setSubmitting(true)
+    const res = await advanceBookingStatus(job.bookingId, currentUser.id, 'Completed', otpInput.trim())
+    setSubmitting(false)
+    setFeedback(
+      res.ok
+        ? { type: 'success', text: 'OTP Verified! Job marked Completed and customer notified.' }
+        : { type: 'error', text: res.error }
+    )
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <Link
         to="/worker/jobs"
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-navy-900"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-navy-900 dark:text-slate-300 dark:hover:text-white"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to My Jobs
@@ -99,8 +118,8 @@ export function WorkerJobDetailPage() {
         <div
           className={`flex items-center gap-2 rounded-2xl border p-4 text-sm font-semibold ${
             feedback.type === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-red-200 bg-red-50 text-red-800'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200'
+              : 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-200'
           }`}
         >
           {feedback.type === 'success' ? (
@@ -116,13 +135,17 @@ export function WorkerJobDetailPage() {
       <div className="card-base p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="font-mono text-xs font-bold text-electric-600">{job.bookingId}</span>
-            <h1 className="mt-1 text-2xl font-extrabold text-navy-900">
+            <span className="font-mono text-xs font-bold text-electric-600 dark:text-electric-400">
+              {job.bookingId}
+            </span>
+            <h1 className="mt-1 text-2xl font-extrabold text-navy-900 dark:text-white">
               {job.serviceName} — {job.customerName}
             </h1>
-            <p className="mt-1 text-sm text-slate-600">{job.problemDescription}</p>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              {job.problemDescription}
+            </p>
             {job.additionalRequirements && (
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                 <strong>Customer Note:</strong> {job.additionalRequirements}
               </p>
             )}
@@ -130,28 +153,38 @@ export function WorkerJobDetailPage() {
           <StatusBadge status={job.bookingStatus} className="px-3.5 py-1 text-sm" />
         </div>
 
-        <div className="mt-6 grid gap-4 border-t border-slate-100 pt-5 sm:grid-cols-3">
+        <div className="mt-6 grid gap-4 border-t border-slate-100 pt-5 dark:border-navy-800 sm:grid-cols-3">
           <div className="flex items-start gap-2.5 text-sm">
             <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
             <div>
-              <p className="text-xs text-slate-500">Schedule</p>
-              <p className="font-semibold text-navy-900">{formatDate(job.scheduledDate)}</p>
-              <p className="text-xs text-slate-600">{job.scheduledTime}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Schedule</p>
+              <p className="font-semibold text-navy-900 dark:text-white">
+                {formatDate(job.scheduledDate)}
+              </p>
+              <p className="text-xs text-slate-600 dark:text-slate-300">{job.scheduledTime}</p>
             </div>
           </div>
 
           <div className="flex items-start gap-2.5 text-sm">
             <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
             <div>
-              <p className="text-xs text-slate-500">Customer Address</p>
-              <p className="font-semibold text-navy-900">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Customer Address</p>
+              <p className="font-semibold text-navy-900 dark:text-white">
                 {job.address?.building}, {job.address?.street}
               </p>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 {job.address?.area}, {job.address?.city} - {job.address?.pinCode}
               </p>
-              {job.address?.directions && (
-                <p className="mt-0.5 text-[11px] text-slate-500">{job.address.directions}</p>
+              {customerCoords && (
+                <a
+                  href={`https://www.openstreetmap.org/?mlat=${customerCoords.lat}&mlon=${customerCoords.lng}#map=16/${customerCoords.lat}/${customerCoords.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-electric-600 hover:underline dark:text-electric-400"
+                >
+                  <Navigation className="h-3 w-3" />
+                  Navigate to Live GPS ↗
+                </a>
               )}
             </div>
           </div>
@@ -159,8 +192,8 @@ export function WorkerJobDetailPage() {
           <div className="flex items-start gap-2.5 text-sm">
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-electric-600" />
             <div>
-              <p className="text-xs text-slate-500">Estimated Service Pay (Demo)</p>
-              <p className="text-lg font-extrabold text-emerald-700">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Service Earnings</p>
+              <p className="text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
                 {formatCurrency(job.estimatedServiceCharge)}
               </p>
             </div>
@@ -168,17 +201,21 @@ export function WorkerJobDetailPage() {
         </div>
       </div>
 
-      {/* Worker Progress Action Buttons */}
+      {/* Worker Progress Action Buttons + OTP Completion */}
       <div className="card-base p-6">
-        <h2 className="text-base font-bold text-navy-900">Job Progress Controls</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Follow each step in order. Completing a service is only enabled once the service has been
-          started.
+        <h2 className="text-base font-bold text-navy-900 dark:text-white">Job Progress Controls</h2>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Follow each step in order. Completion requires the customer&apos;s 4-digit Completion OTP.
         </p>
 
         {isPendingUnassigned ? (
           <div className="mt-4">
-            <button type="button" onClick={handleAccept} className="btn-primary">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleAccept}
+              className="btn-primary"
+            >
               <CheckCircle2 className="h-4 w-4" />
               Accept Job Request
             </button>
@@ -192,53 +229,98 @@ export function WorkerJobDetailPage() {
             This booking was cancelled by the customer.
           </p>
         ) : job.bookingStatus === 'Completed' ? (
-          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
-            Job completed! Customer booking history and demo earnings have been updated.
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200">
+            Job completed and verified via Customer OTP! Earnings have been credited to your account.
           </div>
         ) : (
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {WORKER_PROGRESS_ACTIONS.map((action) => {
-              const Icon = action.icon
-              const isEnabled = expectedNextStatus === action.nextStatus
-              const isPast =
-                ['Worker On The Way', 'Worker Arrived', 'Service In Progress', 'Completed'].includes(
+          <div className="mt-5 space-y-5">
+            <div className="grid gap-3 sm:grid-cols-3">
+              {WORKER_STEP_ACTIONS.map((action, idx) => {
+                const Icon = action.icon
+                const isEnabled = expectedNextStatus === action.nextStatus
+                const currentIdx = ['Accepted', 'Worker On The Way', 'Worker Arrived', 'Service In Progress'].indexOf(
                   job.bookingStatus
-                ) &&
-                WORKER_PROGRESS_ACTIONS.findIndex((a) => a.nextStatus === action.nextStatus) <
-                  WORKER_PROGRESS_ACTIONS.findIndex((a) => a.nextStatus === expectedNextStatus)
+                )
+                const isPast = currentIdx > idx
 
-              return (
-                <button
-                  key={action.nextStatus}
-                  type="button"
-                  disabled={!isEnabled}
-                  onClick={() => handleStepAction(action.nextStatus)}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center text-xs font-bold transition-all ${
-                    isEnabled
-                      ? 'border-electric-600 bg-electric-600 text-white shadow-md hover:bg-electric-700'
-                      : isPast
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                        : 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400'
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
-                  <span>{isPast ? `${action.label} ✓` : action.label}</span>
-                </button>
-              )
-            })}
+                return (
+                  <button
+                    key={action.nextStatus}
+                    type="button"
+                    disabled={!isEnabled || submitting}
+                    onClick={() => handleStepAction(action.nextStatus)}
+                    className={`flex flex-col items-center justify-center gap-2 rounded-2xl border p-4 text-center text-xs font-bold transition-all ${
+                      isEnabled
+                        ? 'border-electric-600 bg-electric-600 text-white shadow-md hover:bg-electric-700'
+                        : isPast
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : 'cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-navy-800 dark:bg-navy-950 dark:text-slate-500'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span>{isPast ? `${action.label} ✓` : action.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* OTP Verification Box for Final Completion */}
+            <form
+              onSubmit={handleOtpComplete}
+              className={`rounded-2xl border p-5 transition-all ${
+                job.bookingStatus === 'Service In Progress'
+                  ? 'border-electric-500 bg-electric-50/70 dark:border-electric-400 dark:bg-electric-500/10'
+                  : 'border-slate-200 bg-slate-50 opacity-60 dark:border-navy-800 dark:bg-navy-950'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-electric-600" />
+                <div className="flex-1">
+                  <h3 className="text-sm font-bold text-navy-900 dark:text-white">
+                    {t('otpTitle')}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                    {t('otpWorkerHint')}
+                  </p>
+                  <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      disabled={job.bookingStatus !== 'Service In Progress' || submitting}
+                      value={otpInput}
+                      onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
+                      placeholder="Enter 4-digit OTP"
+                      className="input-base font-mono text-base font-bold tracking-[0.25em] sm:w-48"
+                    />
+                    <button
+                      type="submit"
+                      disabled={job.bookingStatus !== 'Service In Progress' || submitting}
+                      className="btn-primary text-xs"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      {t('verifyCompleteBtn')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
           </div>
         )}
       </div>
 
       {/* Status History */}
       <div className="card-base p-6">
-        <h2 className="text-base font-bold text-navy-900">Activity Log</h2>
+        <h2 className="text-base font-bold text-navy-900 dark:text-white">Activity Log</h2>
         <div className="mt-4 space-y-3">
           {(job.statusHistory || []).map((item, idx) => (
-            <div key={idx} className="flex items-start justify-between gap-4 border-b border-slate-100 pb-2.5 text-xs last:border-b-0">
+            <div
+              key={idx}
+              className="flex items-start justify-between gap-4 border-b border-slate-100 pb-2.5 text-xs last:border-b-0 dark:border-navy-800"
+            >
               <div>
-                <p className="font-bold text-navy-900">{item.status}</p>
-                <p className="text-slate-600">{item.note}</p>
+                <p className="font-bold text-navy-900 dark:text-white">{item.status}</p>
+                <p className="text-slate-600 dark:text-slate-300">{item.note}</p>
               </div>
               <span className="shrink-0 text-slate-400">{formatDateTime(item.timestamp)}</span>
             </div>

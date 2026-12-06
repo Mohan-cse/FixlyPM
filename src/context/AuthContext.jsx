@@ -8,8 +8,8 @@ const AuthContext = createContext(null)
 
 const DEMO_ADMIN = {
   id: 'admin-1',
-  name: 'FixlyPM Demo Admin',
-  email: 'admin@fixlypm.demo',
+  name: 'FixlyPM Administrator',
+  email: 'admin@fixlypm.com',
   role: 'admin',
 }
 
@@ -185,8 +185,7 @@ export function AuthProvider({ children }) {
       if (!found) {
         return {
           ok: false,
-          error:
-            'No demo customer found with that email or mobile. Try the Demo Customer Sign-In or register.',
+          error: 'No customer account found with that email or mobile. Please register first.',
         }
       }
 
@@ -298,8 +297,7 @@ export function AuthProvider({ children }) {
       if (!found) {
         return {
           ok: false,
-          error:
-            'No demo worker found with that email or mobile. Try Demo Worker Sign-In or register.',
+          error: 'No worker account found with that email or mobile. Please register first.',
         }
       }
 
@@ -316,13 +314,18 @@ export function AuthProvider({ children }) {
       mobile,
       password,
       serviceId,
+      serviceIds,
       profession,
       experienceYears,
       serviceArea,
-      description,
     }) => {
       const cleanEmail = email.trim().toLowerCase()
       const cleanMobile = mobile.trim()
+      const normalizedServiceIds =
+        Array.isArray(serviceIds) && serviceIds.length > 0
+          ? serviceIds
+          : [serviceId || 'electrician']
+      const primaryServiceId = normalizedServiceIds[0]
 
       if (isSupabaseConfigured && supabase) {
         const { data, error } = await supabase.auth.signUp({
@@ -333,11 +336,12 @@ export function AuthProvider({ children }) {
               role: 'worker',
               full_name: fullName.trim(),
               mobile: cleanMobile,
-              service_id: serviceId,
+              service_id: primaryServiceId,
+              service_ids: normalizedServiceIds,
               profession: profession.trim(),
               experience_years: Number(experienceYears) || 1,
               service_area: serviceArea.trim(),
-              description: description.trim(),
+              description: '',
             },
           },
         })
@@ -366,12 +370,13 @@ export function AuthProvider({ children }) {
         name: fullName.trim(),
         email: cleanEmail,
         mobile: cleanMobile,
-        serviceId,
+        serviceId: primaryServiceId,
+        serviceIds: normalizedServiceIds,
         profession: profession.trim(),
         experienceYears: Number(experienceYears) || 1,
         serviceArea: serviceArea.trim(),
-        city: 'Bengaluru (Demo)',
-        description: description.trim(),
+        city: serviceArea.trim(),
+        description: '',
         skills: [profession.trim(), 'Home Service'],
         estimatedPrice: 349,
         sampleRating: 4.8,
@@ -425,8 +430,8 @@ export function AuthProvider({ children }) {
         return { ok: true, user: loaded.user }
       }
 
-      if (email.trim().toLowerCase() !== 'admin@fixlypm.demo' || passcode !== 'fixly-admin-demo') {
-        return { ok: false, error: 'Invalid demo admin credentials.' }
+      if (email.trim().toLowerCase() !== 'admin@fixlypm.com' || passcode !== 'fixly-admin') {
+        return { ok: false, error: 'Invalid administrator credentials.' }
       }
       setSession({ userId: DEMO_ADMIN.id, role: 'admin', rememberMe: false, demoSession: true })
       return { ok: true, user: DEMO_ADMIN }
