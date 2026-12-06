@@ -158,7 +158,7 @@ export function WorkerLoginPage() {
 export function WorkerRegisterPage() {
   const { registerWorker } = useAuth()
   const { services } = useBooking()
-  const { requestCurrentLocation, locating } = usePreferences()
+  const { requestAddressFromGps, locating } = usePreferences()
   const navigate = useNavigate()
 
   const [form, setForm] = useState({
@@ -198,15 +198,23 @@ export function WorkerRegisterPage() {
   }
 
   const handleDetectLocation = async () => {
-    const res = await requestCurrentLocation()
-    if (res.ok && res.coords) {
-      setForm((prev) => ({
-        ...prev,
-        location: prev.location.trim()
-          ? `${prev.location.trim()} (${res.coords.lat}, ${res.coords.lng})`
-          : `GPS: ${res.coords.lat}, ${res.coords.lng}`,
-      }))
+    setError('')
+    const res = await requestAddressFromGps()
+    if (!res.ok) {
+      setError(res.error || 'Could not detect live location.')
+      return
     }
+    const readable =
+      res.address?.formattedLocation ||
+      [res.address?.area, res.address?.city, res.address?.pinCode].filter(Boolean).join(', ') ||
+      res.address?.displayName ||
+      ''
+    setForm((prev) => ({
+      ...prev,
+      location:
+        readable ||
+        (res.coords ? `GPS: ${res.coords.lat}, ${res.coords.lng}` : prev.location),
+    }))
   }
 
   const handleSubmit = async (e) => {

@@ -136,7 +136,7 @@ export function WorkerEarningsPage() {
 export function WorkerProfilePage() {
   const { currentUser, updateCurrentProfile } = useAuth()
   const { services } = useBooking()
-  const { requestCurrentLocation, locating } = usePreferences()
+  const { requestAddressFromGps, locating } = usePreferences()
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
 
@@ -177,15 +177,23 @@ export function WorkerProfilePage() {
   }
 
   const handleDetectLocation = async () => {
-    const res = await requestCurrentLocation()
-    if (res.ok && res.coords) {
-      setForm((prev) => ({
-        ...prev,
-        serviceArea: prev.serviceArea.trim()
-          ? `${prev.serviceArea.trim()} (${res.coords.lat}, ${res.coords.lng})`
-          : `GPS: ${res.coords.lat}, ${res.coords.lng}`,
-      }))
+    setError('')
+    const res = await requestAddressFromGps()
+    if (!res.ok) {
+      setError(res.error || 'Could not detect live location.')
+      return
     }
+    const readable =
+      res.address?.formattedLocation ||
+      [res.address?.area, res.address?.city, res.address?.pinCode].filter(Boolean).join(', ') ||
+      res.address?.displayName ||
+      ''
+    setForm((prev) => ({
+      ...prev,
+      serviceArea:
+        readable ||
+        (res.coords ? `GPS: ${res.coords.lat}, ${res.coords.lng}` : prev.serviceArea),
+    }))
   }
 
   const handleSubmit = async (e) => {

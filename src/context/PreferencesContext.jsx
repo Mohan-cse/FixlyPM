@@ -82,53 +82,130 @@ async function fetchApproximateIpLocation() {
 }
 
 async function reverseGeocodeCoords(lat, lng, fallbackAddress = {}) {
+  const cleanCity = (raw) =>
+    String(raw || '')
+      .replace(/\s+District$/i, '')
+      .trim()
+
   const address = {
     building: '',
     street: '',
     area: fallbackAddress.area || '',
-    city: fallbackAddress.city || '',
+    city: cleanCity(fallbackAddress.city || ''),
     pinCode: fallbackAddress.pinCode || '',
     displayName: '',
+    formattedLocation: '',
   }
 
   try {
     const data = await fetchJsonWithTimeout(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`,
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1&zoom=18`,
       7000
     )
     const addr = data?.address || {}
-    address.building = addr.house_number || addr.building || addr.amenity || ''
-    address.street = addr.road || addr.residential || addr.pedestrian || addr.suburb || ''
+    address.building =
+      addr.house_number ||
+      addr.building ||
+      addr.premise ||
+      addr.amenity ||
+      addr.shop ||
+      addr.office ||
+      addr.tourism ||
+      ''
+    address.street =
+      addr.road ||
+      addr.residential ||
+      addr.pedestrian ||
+      addr.street ||
+      addr.footway ||
+      addr.path ||
+      addr.hamlet ||
+      addr.village ||
+      addr.suburb ||
+      addr.neighbourhood ||
+      ''
     address.area =
       addr.suburb ||
       addr.neighbourhood ||
       addr.quarter ||
+      addr.hamlet ||
       addr.village ||
       addr.town ||
       addr.city_district ||
+      addr.locality ||
       address.area
     address.city =
-      addr.city || addr.town || addr.state_district || addr.county || address.city
+      cleanCity(
+        addr.city ||
+          addr.town ||
+          addr.municipality ||
+          addr.state_district ||
+          addr.county ||
+          addr.state
+      ) || address.city
     address.pinCode = (addr.postcode || '').replace(/\D/g, '').slice(0, 6) || address.pinCode
     address.displayName = data?.display_name || ''
   } catch {
     // Fall back to BigDataCloud client reverse geocoder
   }
 
-  if (!address.area || !address.city) {
+  if (!address.area || !address.city || !address.pinCode) {
     try {
       const data = await fetchJsonWithTimeout(
         `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`,
         6000
       )
       address.area = address.area || data?.locality || ''
-      address.city = address.city || data?.city || data?.principalSubdivision || ''
+      address.city =
+        address.city || cleanCity(data?.city || data?.principalSubdivision || '')
       address.pinCode =
         address.pinCode || (data?.postcode || '').replace(/\D/g, '').slice(0, 6)
     } catch {
       // Keep partial address / fallback fields
     }
   }
+
+  // Secondary PIN lookup by detected area & city when reverse pin omitted postcode
+  if (!address.pinCode && (address.area || address.street || address.city)) {
+    try {
+      const queryText = [address.area || address.street, address.city]
+        .filter(Boolean)
+        .join(', ')
+      const results = await fetchJsonWithTimeout(
+        `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(queryText)}&addressdetails=1&limit=1`,
+        5000
+      )
+      const firstAddr = Array.isArray(results) ? results[0]?.address : null
+      if (firstAddr?.postcode) {
+        address.pinCode = String(firstAddr.postcode).replace(/\D/g, '').slice(0, 6)
+      }
+    } catch {
+      // Optional postcode enrichment
+    }
+  }
+
+  if (!address.street) {
+    address.street = address.area || address.city || ''
+  }
+  if (!address.area && address.city) {
+    address.area = address.city
+  }
+  if (!address.building) {
+    const firstPart = (address.displayName || '').split(',')[0]?.trim() || ''
+    if (
+      firstPart &&
+      firstPart.toLowerCase() !== address.street.toLowerCase() &&
+      firstPart.toLowerCase() !== address.area.toLowerCase()
+    ) {
+      address.building = firstPart
+    } else if (address.street || address.area || address.city) {
+      address.building = `Near ${address.street || address.area || address.city}`
+    }
+  }
+
+  address.formattedLocation = [address.area || address.street, address.city, address.pinCode]
+    .filter((part, idx, arr) => part && arr.indexOf(part) === idx)
+    .join(', ')
 
   return address
 }

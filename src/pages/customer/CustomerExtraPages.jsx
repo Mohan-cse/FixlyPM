@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, Bell, Star, User, AlertCircle, CheckCheck } from 'lucide-react'
+import { CheckCircle2, Bell, Star, User, AlertCircle, CheckCheck, MapPin } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { useNotifications } from '../../context/NotificationContext'
+import { usePreferences } from '../../context/PreferencesContext'
 import { SettingsPanel } from '../../components/common/SettingsPanel'
-import { DEMO_SERVICE_AREAS } from '../../data/services'
 import { formatDate, formatDateTime } from '../../utils/formatters'
 
 export function CustomerProfilePage() {
   const { currentUser, updateCurrentProfile } = useAuth()
+  const { requestAddressFromGps, locating } = usePreferences()
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
 
@@ -53,6 +54,28 @@ export function CustomerProfilePage() {
       },
     })
     setSaved(true)
+  }
+
+  const handleAutoFillAddress = async () => {
+    setError('')
+    setSaved(false)
+    const res = await requestAddressFromGps()
+    if (!res.ok) {
+      setError(res.error || 'Could not detect live location.')
+      return
+    }
+    const detected = res.address || {}
+    setForm((prev) => ({
+      ...prev,
+      building: detected.building || prev.building || '',
+      street: detected.street || prev.street || '',
+      area: detected.area || prev.area || '',
+      city: detected.city || prev.city || '',
+      pinCode: detected.pinCode || prev.pinCode || '',
+      directions:
+        prev.directions ||
+        (detected.displayName ? detected.displayName.split(',').slice(0, 3).join(', ').trim() : ''),
+    }))
   }
 
   return (
@@ -131,10 +154,19 @@ export function CustomerProfilePage() {
             />
           </div>
 
-          <div className="pt-2 sm:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 sm:col-span-2">
             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Default Service Address
             </h2>
+            <button
+              type="button"
+              onClick={handleAutoFillAddress}
+              disabled={locating}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-electric-50 px-3 py-1.5 text-xs font-bold text-electric-700 hover:bg-electric-100 dark:bg-electric-500/20 dark:text-electric-300"
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              {locating ? 'Detecting GPS...' : 'Auto-Fill with Live GPS'}
+            </button>
           </div>
 
           <div className="sm:col-span-2">
@@ -167,16 +199,11 @@ export function CustomerProfilePage() {
             </label>
             <input
               type="text"
-              list="profile-areas"
               value={form.area}
               onChange={(e) => setForm({ ...form, area: e.target.value })}
+              placeholder="Type your area or use GPS"
               className="input-base"
             />
-            <datalist id="profile-areas">
-              {DEMO_SERVICE_AREAS.map((area) => (
-                <option key={area} value={area} />
-              ))}
-            </datalist>
           </div>
 
           <div>

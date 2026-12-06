@@ -116,11 +116,14 @@ export function BookServicePage() {
     const detected = res.address || {}
     setForm((prev) => ({
       ...prev,
-      building: prev.building || detected.building || '',
+      building: detected.building || prev.building || '',
       street: detected.street || prev.street || '',
       area: detected.area || prev.area || '',
       city: detected.city || prev.city || '',
       pinCode: detected.pinCode || prev.pinCode || '',
+      directions:
+        prev.directions ||
+        (detected.displayName ? detected.displayName.split(',').slice(0, 3).join(', ').trim() : ''),
       coords: res.coords,
     }))
     setGpsStatus(
