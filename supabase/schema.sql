@@ -354,10 +354,10 @@ create policy "Authorized users view bookings" on public.bookings for select
     or (
       booking_status = 'Pending'
       and worker_id is null
+      and (requested_worker_id is null or requested_worker_id = auth.uid())
       and exists (
         select 1 from public.worker_profiles wp
         where wp.id = auth.uid()
-          and (wp.service_id = bookings.service_id or bookings.service_id = any(wp.service_ids))
       )
     )
     or (auth.uid() = any(rejected_by_worker_ids))

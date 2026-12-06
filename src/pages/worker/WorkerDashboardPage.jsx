@@ -16,11 +16,15 @@ import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
-import { getWorkerPendingRequests, getWorkerServiceIds } from '../../utils/bookingFilters'
+import {
+  getWorkerPendingRequests,
+  getOtherOpenPendingRequests,
+  getWorkerServiceIds,
+} from '../../utils/bookingFilters'
 import { formatCurrency, formatDate, getTodayInputDate } from '../../utils/formatters'
 
 export function WorkerDashboardPage() {
-  const { currentUser } = useAuth()
+  const { currentUser, updateCurrentProfile } = useAuth()
   const {
     services,
     bookings,
@@ -36,9 +40,13 @@ export function WorkerDashboardPage() {
   const todayStr = getTodayInputDate()
   const workerServiceIds = getWorkerServiceIds(currentUser)
   const matchingPendingRequests = getWorkerPendingRequests(bookings, currentUser)
+  const otherOpenRequests = getOtherOpenPendingRequests(bookings, currentUser)
+  const allOpenPending = [...matchingPendingRequests, ...otherOpenRequests]
   const activeServiceNames = services
     .filter((s) => workerServiceIds.includes(s.id))
     .map((s) => s.name)
+  const hasAllServices =
+    services.length > 0 && services.every((s) => workerServiceIds.includes(s.id))
 
   const myAssignedJobs = bookings.filter((b) => b.workerId === currentUser?.id)
   const acceptedOrActiveJobs = myAssignedJobs.filter((b) =>
@@ -124,7 +132,7 @@ export function WorkerDashboardPage() {
         <div className="card-base p-4">
           <Inbox className="h-5 w-5 text-amber-600" />
           <p className="mt-3 text-2xl font-extrabold text-navy-900 dark:text-white">
-            {matchingPendingRequests.length}
+            {allOpenPending.length}
           </p>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Pending Requests
@@ -196,6 +204,18 @@ export function WorkerDashboardPage() {
               {activeServiceNames.length > 0 ? activeServiceNames.join(', ') : 'No services selected'}
             </span>{' '}
             •{' '}
+            {!hasAllServices && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => updateCurrentProfile({ serviceIds: services.map((s) => s.id) })}
+                  className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  Enable All Services
+                </button>
+                {' • '}
+              </>
+            )}
             <Link to="/worker/profile" className="font-semibold text-electric-600 hover:underline dark:text-electric-400">
               Edit Services
             </Link>
@@ -214,18 +234,18 @@ export function WorkerDashboardPage() {
             </div>
           )}
 
-          {matchingPendingRequests.length === 0 ? (
+          {allOpenPending.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-6 text-center dark:border-navy-700">
               <p className="text-sm font-semibold text-navy-800 dark:text-slate-200">
                 No pending requests right now
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                New customer bookings matching your selected services will appear here.
+                New customer bookings will appear here automatically.
               </p>
             </div>
           ) : (
             <div className="mt-4 space-y-3">
-              {matchingPendingRequests.slice(0, 3).map((req) => (
+              {allOpenPending.slice(0, 3).map((req) => (
                 <div
                   key={req.bookingId}
                   className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"

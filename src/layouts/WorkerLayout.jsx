@@ -19,7 +19,7 @@ import { useAuth } from '../context/AuthContext'
 import { useBooking } from '../context/BookingContext'
 import { useNotifications } from '../context/NotificationContext'
 import { usePreferences } from '../context/PreferencesContext'
-import { getWorkerPendingRequests } from '../utils/bookingFilters'
+import { getWorkerPendingRequests, getOtherOpenPendingRequests } from '../utils/bookingFilters'
 
 export function WorkerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -29,7 +29,9 @@ export function WorkerLayout() {
   const { t } = usePreferences()
   const navigate = useNavigate()
 
-  const pendingMatchingCount = getWorkerPendingRequests(bookings, currentUser).length
+  const pendingMatchingCount =
+    getWorkerPendingRequests(bookings, currentUser).length +
+    getOtherOpenPendingRequests(bookings, currentUser).length
 
   const unreadCount = currentUser
     ? getNotificationsForUser('worker', currentUser.id).filter((n) => !n.read).length

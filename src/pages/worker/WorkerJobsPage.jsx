@@ -1,12 +1,14 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Clock, MapPin, ArrowRight } from 'lucide-react'
+import { Calendar, Clock, MapPin, ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
+import { getWorkerPendingRequests, getOtherOpenPendingRequests } from '../../utils/bookingFilters'
 import { formatDate, getTodayInputDate } from '../../utils/formatters'
 
 const JOB_TABS = [
+  { id: 'pending', label: 'Pending Requests' },
   { id: 'accepted', label: 'Accepted' },
   { id: 'upcoming', label: 'Upcoming' },
   { id: 'active', label: 'Active' },
@@ -16,14 +18,28 @@ const JOB_TABS = [
 
 export function WorkerJobsPage() {
   const { currentUser } = useAuth()
-  const { bookings } = useBooking()
-  const [activeTab, setActiveTab] = useState('accepted')
+  const {
+    bookings,
+    acceptBooking,
+    toggleWorkerAvailability,
+    refreshBookings,
+    refreshingBookings,
+  } = useBooking()
+  const [activeTab, setActiveTab] = useState('pending')
+  const [feedback, setFeedback] = useState('')
+
+  useEffect(() => {
+    refreshBookings()
+  }, [refreshBookings])
 
   const todayStr = getTodayInputDate()
 
   const categorized = useMemo(() => {
     const mine = bookings.filter((b) => b.workerId === currentUser?.id)
+    const pendingMatched = getWorkerPendingRequests(bookings, currentUser)
+    const pendingOther = getOtherOpenPendingRequests(bookings, currentUser)
     return {
+      pending: [...pendingMatched, ...pendingOther],
       accepted: mine.filter((b) => b.bookingStatus === 'Accepted'),
       upcoming: mine.filter(
         (b) =>
@@ -38,7 +54,21 @@ export function WorkerJobsPage() {
         (b.rejectedByWorkerIds || []).includes(currentUser?.id)
       ),
     }
-  }, [bookings, currentUser?.id, todayStr])
+  }, [bookings, currentUser, todayStr])
+
+  const handleQuickAccept = async (bookingId) => {
+    setFeedback('')
+    if (!currentUser?.isOnline) {
+      await toggleWorkerAvailability(currentUser.id)
+    }
+    const res = await acceptBooking(bookingId, currentUser.id)
+    if (res.ok) {
+      setFeedback(`Booking ${bookingId} accepted!`)
+      setActiveTab('accepted')
+    } else {
+      setFeedback(res.error || 'Could not accept booking.')
+    }
+  }
 
   const currentList = categorized[activeTab] || []
 
@@ -51,10 +81,27 @@ export function WorkerJobsPage() {
             Manage accepted jobs and update status milestones through OTP-verified completion.
           </p>
         </div>
-        <Link to="/worker/requests" className="btn-primary text-xs">
-          Check New Requests
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={refreshBookings}
+            disabled={refreshingBookings}
+            className="btn-secondary text-xs"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshingBookings ? 'animate-spin' : ''}`} />
+            {refreshingBookings ? 'Refreshing...' : 'Refresh'}
+          </button>
+          <Link to="/worker/requests" className="btn-primary text-xs">
+            Open Request Queue
+          </Link>
+        </div>
       </div>
+
+      {feedback && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+          {feedback}
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-navy-800">
@@ -140,14 +187,25 @@ export function WorkerJobsPage() {
                       On-Site Quote
                     </p>
                   </div>
-                  {activeTab !== 'rejected' && (
-                    <Link
-                      to={`/worker/jobs/${job.bookingId}`}
+                  {activeTab === 'pending' ? (
+                    <button
+                      type="button"
+                      onClick={() => handleQuickAccept(job.bookingId)}
                       className="btn-primary px-4 py-2 text-xs"
                     >
-                      Manage Job
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Accept Request
+                    </button>
+                  ) : (
+                    activeTab !== 'rejected' && (
+                      <Link
+                        to={`/worker/jobs/${job.bookingId}`}
+                        className="btn-primary px-4 py-2 text-xs"
+                      >
+                        Manage Job
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    )
                   )}
                 </div>
               </div>

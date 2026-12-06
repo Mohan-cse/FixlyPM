@@ -14,11 +14,15 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
-import { getWorkerPendingRequests, getWorkerServiceIds } from '../../utils/bookingFilters'
+import {
+  getWorkerPendingRequests,
+  getOtherOpenPendingRequests,
+  getWorkerServiceIds,
+} from '../../utils/bookingFilters'
 import { formatDate, formatDateTime } from '../../utils/formatters'
 
 export function WorkerRequestsPage() {
-  const { currentUser } = useAuth()
+  const { currentUser, updateCurrentProfile } = useAuth()
   const {
     services,
     bookings,
@@ -32,6 +36,7 @@ export function WorkerRequestsPage() {
 
   const [selectedRequest, setSelectedRequest] = useState(null)
   const [feedback, setFeedback] = useState(null)
+  const [enablingAll, setEnablingAll] = useState(false)
 
   useEffect(() => {
     refreshBookings()
@@ -39,9 +44,23 @@ export function WorkerRequestsPage() {
 
   const workerServiceIds = getWorkerServiceIds(currentUser)
   const incomingRequests = getWorkerPendingRequests(bookings, currentUser)
+  const otherOpenRequests = getOtherOpenPendingRequests(bookings, currentUser)
+  const allVisibleRequests = [...incomingRequests, ...otherOpenRequests]
   const activeServiceNames = services
     .filter((s) => workerServiceIds.includes(s.id))
     .map((s) => s.name)
+  const hasAllServices =
+    services.length > 0 && services.every((s) => workerServiceIds.includes(s.id))
+
+  const handleEnableAllServices = async () => {
+    setEnablingAll(true)
+    await updateCurrentProfile({ serviceIds: services.map((s) => s.id) })
+    setEnablingAll(false)
+    setFeedback({
+      type: 'success',
+      message: 'All service categories are now enabled on your worker profile.',
+    })
+  }
 
   const handleAccept = async (bookingId) => {
     if (!currentUser?.isOnline) {
@@ -105,12 +124,24 @@ export function WorkerRequestsPage() {
             {activeServiceNames.length > 0 ? activeServiceNames.join(', ') : 'No categories'}
           </strong>
         </span>
-        <Link
-          to="/worker/profile"
-          className="font-bold text-electric-600 hover:underline dark:text-electric-400"
-        >
-          Update Services / Select All →
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {!hasAllServices && (
+            <button
+              type="button"
+              onClick={handleEnableAllServices}
+              disabled={enablingAll}
+              className="font-bold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              {enablingAll ? 'Enabling...' : 'Enable All Services'}
+            </button>
+          )}
+          <Link
+            to="/worker/profile"
+            className="font-bold text-electric-600 hover:underline dark:text-electric-400"
+          >
+            Update Services →
+          </Link>
+        </div>
       </div>
 
       {bookingsError && (
@@ -170,16 +201,18 @@ export function WorkerRequestsPage() {
         </div>
       )}
 
-      {incomingRequests.length === 0 ? (
+      {allVisibleRequests.length === 0 ? (
         <div className="card-base p-10 text-center">
           <h2 className="text-lg font-bold text-navy-900 dark:text-white">No Pending Requests</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            New customer bookings matching your selected services will appear here automatically.
+            New customer bookings will appear here automatically. Click Refresh above to sync now.
           </p>
         </div>
       ) : (
         <div className="grid gap-4">
-          {incomingRequests.map((req) => (
+          {allVisibleRequests.map((req) => {
+            const isOtherCategory = !workerServiceIds.includes(req.serviceId) && req.requestedWorkerId !== currentUser?.id
+            return (
             <div key={req.bookingId} className="card-base p-5 sm:p-6">
               <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                 <div className="space-y-2">
@@ -193,6 +226,11 @@ export function WorkerRequestsPage() {
                     {req.requestedWorkerId === currentUser.id && (
                       <span className="rounded-full bg-electric-50 px-2.5 py-0.5 text-xs font-bold text-electric-700 dark:bg-electric-500/20 dark:text-electric-300">
                         Direct Request for You
+                      </span>
+                    )}
+                    {isOtherCategory && (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-navy-800 dark:text-slate-300">
+                        Open Category
                       </span>
                     )}
                   </div>
@@ -260,7 +298,8 @@ export function WorkerRequestsPage() {
                 </div>
               </div>
             </div>
-          ))}
+            )
+          })}
         </div>
       )}
 

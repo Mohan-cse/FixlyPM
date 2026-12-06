@@ -9,20 +9,39 @@ export function getWorkerServiceIds(worker) {
   return worker.serviceId ? [worker.serviceId] : []
 }
 
+function isOpenForWorker(booking, workerId) {
+  if (!booking || !workerId) return false
+  if (booking.bookingStatus !== 'Pending' || booking.workerId) return false
+  if ((booking.rejectedByWorkerIds || []).includes(workerId)) return false
+  if (booking.requestedWorkerId && booking.requestedWorkerId !== workerId) return false
+  return true
+}
+
 /**
- * Filters pending unassigned bookings that are eligible for the given worker,
- * either via direct customer request or matching service category.
+ * Filters pending unassigned bookings matching the worker's direct requests or services.
  */
 export function getWorkerPendingRequests(bookings, worker) {
   if (!Array.isArray(bookings) || !worker?.id) return []
   const serviceIds = getWorkerServiceIds(worker)
 
   return bookings.filter((b) => {
-    if (b.bookingStatus !== 'Pending' || b.workerId) return false
-    if ((b.rejectedByWorkerIds || []).includes(worker.id)) return false
-    if (b.requestedWorkerId) {
-      return b.requestedWorkerId === worker.id
-    }
+    if (!isOpenForWorker(b, worker.id)) return false
+    if (b.requestedWorkerId === worker.id) return true
     return serviceIds.includes(b.serviceId)
+  })
+}
+
+/**
+ * Filters pending unassigned bookings in other service categories so workers can see
+ * open customer bookings even if they have not enabled those categories yet.
+ */
+export function getOtherOpenPendingRequests(bookings, worker) {
+  if (!Array.isArray(bookings) || !worker?.id) return []
+  const serviceIds = getWorkerServiceIds(worker)
+
+  return bookings.filter((b) => {
+    if (!isOpenForWorker(b, worker.id)) return false
+    if (b.requestedWorkerId === worker.id) return false
+    return !serviceIds.includes(b.serviceId)
   })
 }
