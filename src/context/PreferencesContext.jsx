@@ -4,6 +4,135 @@ import { TRANSLATIONS } from '../i18n/translations'
 
 const PreferencesContext = createContext(null)
 
+async function fetchJsonWithTimeout(url, timeoutMs = 7000) {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    const response = await fetch(url, { signal: controller.signal })
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return await response.json()
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+function getBrowserPosition(options) {
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => resolve({ ok: true, pos }),
+      (err) => resolve({ ok: false, err }),
+      options
+    )
+  })
+}
+
+async function fetchApproximateIpLocation() {
+  const providers = [
+    async () => {
+      const data = await fetchJsonWithTimeout('https://ipwho.is/', 6000)
+      if (!data?.success || typeof data.latitude !== 'number' || typeof data.longitude !== 'number') {
+        return null
+      }
+      return {
+        coords: {
+          lat: Number(data.latitude.toFixed(6)),
+          lng: Number(data.longitude.toFixed(6)),
+          accuracy: 3000,
+          updatedAt: new Date().toISOString(),
+          approximate: true,
+        },
+        ipAddress: {
+          city: data.city || data.region || '',
+          area: '',
+          pinCode: (data.postal || '').replace(/\D/g, '').slice(0, 6),
+        },
+      }
+    },
+    async () => {
+      const data = await fetchJsonWithTimeout('https://ipapi.co/json/', 6000)
+      if (typeof data?.latitude !== 'number' || typeof data?.longitude !== 'number') {
+        return null
+      }
+      return {
+        coords: {
+          lat: Number(data.latitude.toFixed(6)),
+          lng: Number(data.longitude.toFixed(6)),
+          accuracy: 3000,
+          updatedAt: new Date().toISOString(),
+          approximate: true,
+        },
+        ipAddress: {
+          city: data.city || data.region || '',
+          area: '',
+          pinCode: (data.postal || '').replace(/\D/g, '').slice(0, 6),
+        },
+      }
+    },
+  ]
+
+  for (const lookup of providers) {
+    try {
+      const result = await lookup()
+      if (result) return result
+    } catch {
+      // Try next fallback provider
+    }
+  }
+  return null
+}
+
+async function reverseGeocodeCoords(lat, lng, fallbackAddress = {}) {
+  const address = {
+    building: '',
+    street: '',
+    area: fallbackAddress.area || '',
+    city: fallbackAddress.city || '',
+    pinCode: fallbackAddress.pinCode || '',
+    displayName: '',
+  }
+
+  try {
+    const data = await fetchJsonWithTimeout(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`,
+      7000
+    )
+    const addr = data?.address || {}
+    address.building = addr.house_number || addr.building || addr.amenity || ''
+    address.street = addr.road || addr.residential || addr.pedestrian || addr.suburb || ''
+    address.area =
+      addr.suburb ||
+      addr.neighbourhood ||
+      addr.quarter ||
+      addr.village ||
+      addr.town ||
+      addr.city_district ||
+      address.area
+    address.city =
+      addr.city || addr.town || addr.state_district || addr.county || address.city
+    address.pinCode = (addr.postcode || '').replace(/\D/g, '').slice(0, 6) || address.pinCode
+    address.displayName = data?.display_name || ''
+  } catch {
+    // Fall back to BigDataCloud client reverse geocoder
+  }
+
+  if (!address.area || !address.city) {
+    try {
+      const data = await fetchJsonWithTimeout(
+        `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`,
+        6000
+      )
+      address.area = address.area || data?.locality || ''
+      address.city = address.city || data?.city || data?.principalSubdivision || ''
+      address.pinCode =
+        address.pinCode || (data?.postcode || '').replace(/\D/g, '').slice(0, 6)
+    } catch {
+      // Keep partial address / fallback fields
+    }
+  }
+
+  return address
+}
+
 export function PreferencesProvider({ children }) {
   const [theme, setTheme] = useState(() => readStorage('theme', 'light'))
   const [language, setLanguage] = useState(() => readStorage('language', 'en'))
@@ -14,6 +143,11 @@ export function PreferencesProvider({ children }) {
   const [locationError, setLocationError] = useState('')
   const [locating, setLocating] = useState(false)
   const watchIdRef = useRef(null)
+  const liveCoordsRef = useRef(liveCoords)
+
+  useEffect(() => {
+    liveCoordsRef.current = liveCoords
+  }, [liveCoords])
 
   useEffect(() => {
     writeStorage('theme', theme)
@@ -37,37 +171,83 @@ export function PreferencesProvider({ children }) {
     writeStorage('live_coords', liveCoords)
   }, [liveCoords])
 
-  const requestCurrentLocation = useCallback(() => {
-    return new Promise((resolve) => {
-      if (!navigator.geolocation) {
-        const msg = 'Geolocation is not supported by this browser.'
-        setLocationError(msg)
-        resolve({ ok: false, error: msg })
-        return
+  const requestCurrentLocation = useCallback(async () => {
+    if (!navigator.geolocation) {
+      const ipFallback = await fetchApproximateIpLocation()
+      if (ipFallback) {
+        setLiveCoords(ipFallback.coords)
+        setLocationError('')
+        return { ok: true, ...ipFallback, approximate: true }
       }
-      setLocating(true)
-      setLocationError('')
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const coords = {
-            lat: Number(pos.coords.latitude.toFixed(6)),
-            lng: Number(pos.coords.longitude.toFixed(6)),
-            accuracy: Math.round(pos.coords.accuracy || 0),
-            updatedAt: new Date().toISOString(),
-          }
-          setLiveCoords(coords)
-          setLocating(false)
-          resolve({ ok: true, coords })
-        },
-        (err) => {
-          const msg = err.message || 'Location permission denied.'
-          setLocationError(msg)
-          setLocating(false)
-          resolve({ ok: false, error: msg })
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      )
+      const msg = 'Geolocation is not supported by this browser.'
+      setLocationError(msg)
+      return { ok: false, error: msg }
+    }
+
+    setLocating(true)
+    setLocationError('')
+
+    const buildCoords = (pos) => ({
+      lat: Number(pos.coords.latitude.toFixed(6)),
+      lng: Number(pos.coords.longitude.toFixed(6)),
+      accuracy: Math.round(pos.coords.accuracy || 0),
+      updatedAt: new Date().toISOString(),
     })
+
+    // 1. Try high-accuracy GPS first (allows up to 60s cached GPS fix)
+    let attempt = await getBrowserPosition({
+      enableHighAccuracy: true,
+      timeout: 7000,
+      maximumAge: 60000,
+    })
+
+    // 2. If GPS timed out or is unavailable indoors/desktop, retry with network/Wi-Fi location
+    if (!attempt.ok && attempt.err?.code !== 1) {
+      attempt = await getBrowserPosition({
+        enableHighAccuracy: false,
+        timeout: 12000,
+        maximumAge: 300000,
+      })
+    }
+
+    if (attempt.ok && attempt.pos) {
+      const coords = buildCoords(attempt.pos)
+      setLiveCoords(coords)
+      setLocating(false)
+      return { ok: true, coords, approximate: false }
+    }
+
+    const err = attempt.err
+    if (err?.code === 1) {
+      const msg =
+        'Location permission denied. Please allow location access in your browser bar, or enter your address manually.'
+      setLocationError(msg)
+      setLocating(false)
+      return { ok: false, error: msg }
+    }
+
+    // 3. Fallback to cached coords in memory or approximate IP geolocation when GPS times out
+    if (liveCoordsRef.current?.lat && liveCoordsRef.current?.lng) {
+      setLocating(false)
+      return {
+        ok: true,
+        coords: liveCoordsRef.current,
+        approximate: Boolean(liveCoordsRef.current.approximate),
+      }
+    }
+
+    const ipFallback = await fetchApproximateIpLocation()
+    if (ipFallback) {
+      setLiveCoords(ipFallback.coords)
+      setLocating(false)
+      return { ok: true, ...ipFallback, approximate: true }
+    }
+
+    const msg =
+      'Location signal timed out on this device. Please turn on device Location Services or enter your address manually.'
+    setLocationError(msg)
+    setLocating(false)
+    return { ok: false, error: msg }
   }, [])
 
   const requestAddressFromGps = useCallback(async () => {
@@ -75,44 +255,12 @@ export function PreferencesProvider({ children }) {
     if (!posRes.ok || !posRes.coords) return posRes
 
     const { lat, lng } = posRes.coords
-    try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&addressdetails=1`
-      )
-      if (!response.ok) throw new Error('Reverse geocode unavailable')
-      const data = await response.json()
-      const addr = data?.address || {}
-      const parsed = {
-        building: addr.house_number || addr.building || addr.amenity || '',
-        street: addr.road || addr.residential || addr.pedestrian || '',
-        area:
-          addr.suburb ||
-          addr.neighbourhood ||
-          addr.quarter ||
-          addr.village ||
-          addr.town ||
-          addr.city_district ||
-          '',
-        city: addr.city || addr.town || addr.state_district || addr.county || '',
-        pinCode: (addr.postcode || '').replace(/\D/g, '').slice(0, 6),
-        displayName: data?.display_name || '',
-        coords: posRes.coords,
-      }
-      return { ok: true, address: parsed, coords: posRes.coords }
-    } catch {
-      return {
-        ok: true,
-        address: {
-          building: '',
-          street: '',
-          area: '',
-          city: '',
-          pinCode: '',
-          displayName: '',
-          coords: posRes.coords,
-        },
-        coords: posRes.coords,
-      }
+    const parsed = await reverseGeocodeCoords(lat, lng, posRes.ipAddress || {})
+    return {
+      ok: true,
+      address: { ...parsed, coords: posRes.coords },
+      coords: posRes.coords,
+      approximate: Boolean(posRes.approximate),
     }
   }, [requestCurrentLocation])
 
@@ -136,9 +284,11 @@ export function PreferencesProvider({ children }) {
         setLocationError('')
       },
       (err) => {
-        setLocationError(err.message || 'Could not watch live location.')
+        if (err?.code === 1) {
+          setLocationError('Location permission denied in browser settings.')
+        }
       },
-      { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
+      { enableHighAccuracy: false, maximumAge: 60000, timeout: 30000 }
     )
 
     return () => {

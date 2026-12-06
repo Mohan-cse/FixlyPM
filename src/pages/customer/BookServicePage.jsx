@@ -110,7 +110,9 @@ export function BookServicePage() {
       return
     }
 
-    setLiveLocationEnabled(true)
+    if (!res.approximate) {
+      setLiveLocationEnabled(true)
+    }
     const detected = res.address || {}
     setForm((prev) => ({
       ...prev,
@@ -122,9 +124,11 @@ export function BookServicePage() {
       coords: res.coords,
     }))
     setGpsStatus(
-      detected.area || detected.city
-        ? `Address auto-filled from GPS (${res.coords.lat}, ${res.coords.lng}). Please add house/door number if needed.`
-        : `GPS coordinates attached (${res.coords.lat}, ${res.coords.lng}). Please enter your street and area below.`
+      res.approximate
+        ? `Approximate location detected via network (${detected.area || detected.city || `${res.coords.lat}, ${res.coords.lng}`}) because GPS timed out. Please verify your street and door number.`
+        : detected.area || detected.city
+          ? `Address auto-filled from GPS (${res.coords.lat}, ${res.coords.lng}). Please add house/door number if needed.`
+          : `GPS coordinates attached (${res.coords.lat}, ${res.coords.lng}). Please enter your street and area below.`
     )
   }
 
