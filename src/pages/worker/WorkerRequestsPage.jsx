@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   MapPin,
@@ -10,37 +10,43 @@ import {
   Power,
   X,
   AlertCircle,
+  RefreshCw,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
+import { getWorkerPendingRequests, getWorkerServiceIds } from '../../utils/bookingFilters'
 import { formatDate, formatDateTime } from '../../utils/formatters'
 
 export function WorkerRequestsPage() {
   const { currentUser } = useAuth()
-  const { bookings, acceptBooking, rejectBooking, toggleWorkerAvailability } = useBooking()
+  const {
+    services,
+    bookings,
+    bookingsError,
+    refreshingBookings,
+    refreshBookings,
+    acceptBooking,
+    rejectBooking,
+    toggleWorkerAvailability,
+  } = useBooking()
 
   const [selectedRequest, setSelectedRequest] = useState(null)
   const [feedback, setFeedback] = useState(null)
 
-  const workerServiceIds =
-    currentUser?.serviceIds && currentUser.serviceIds.length > 0
-      ? currentUser.serviceIds
-      : currentUser?.serviceId
-        ? [currentUser.serviceId]
-        : []
+  useEffect(() => {
+    refreshBookings()
+  }, [refreshBookings])
 
-  const incomingRequests = currentUser?.isOnline
-    ? bookings.filter(
-        (b) =>
-          b.bookingStatus === 'Pending' &&
-          !b.workerId &&
-          !(b.rejectedByWorkerIds || []).includes(currentUser.id) &&
-          (b.requestedWorkerId === currentUser.id ||
-            (!b.requestedWorkerId && workerServiceIds.includes(b.serviceId)))
-      )
-    : []
+  const workerServiceIds = getWorkerServiceIds(currentUser)
+  const incomingRequests = getWorkerPendingRequests(bookings, currentUser)
+  const activeServiceNames = services
+    .filter((s) => workerServiceIds.includes(s.id))
+    .map((s) => s.name)
 
   const handleAccept = async (bookingId) => {
+    if (!currentUser?.isOnline) {
+      await toggleWorkerAvailability(currentUser.id)
+    }
     const res = await acceptBooking(bookingId, currentUser.id)
     if (res.ok) {
       setSelectedRequest(null)
@@ -73,13 +79,46 @@ export function WorkerRequestsPage() {
             Incoming Job Requests
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Review customer problem details, service area, and payout estimate before accepting.
+            Review customer problem details, service area, and confirm directly after accepting.
           </p>
         </div>
-        <Link to="/worker/jobs" className="btn-secondary text-xs">
-          View My Accepted Jobs →
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={refreshBookings}
+            disabled={refreshingBookings}
+            className="btn-secondary text-xs"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshingBookings ? 'animate-spin' : ''}`} />
+            {refreshingBookings ? 'Refreshing...' : 'Refresh'}
+          </button>
+          <Link to="/worker/jobs" className="btn-secondary text-xs">
+            View My Accepted Jobs →
+          </Link>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-xs dark:border-navy-800 dark:bg-navy-900">
+        <span className="text-slate-600 dark:text-slate-300">
+          Receiving bookings for:{' '}
+          <strong className="text-navy-900 dark:text-white">
+            {activeServiceNames.length > 0 ? activeServiceNames.join(', ') : 'No categories'}
+          </strong>
+        </span>
+        <Link
+          to="/worker/profile"
+          className="font-bold text-electric-600 hover:underline dark:text-electric-400"
+        >
+          Update Services / Select All →
         </Link>
       </div>
+
+      {bookingsError && (
+        <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          Could not sync bookings: {bookingsError}
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -107,26 +146,31 @@ export function WorkerRequestsPage() {
         </div>
       )}
 
-      {!currentUser?.isOnline ? (
-        <div className="card-base p-10 text-center">
-          <Power className="mx-auto h-10 w-10 text-slate-400" />
-          <h2 className="mt-3 text-lg font-bold text-navy-900 dark:text-white">
-            You are Currently Offline
-          </h2>
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">
-            Offline professionals do not receive incoming booking requests. Switch online when you
-            are ready to accept jobs.
-          </p>
+      {!currentUser?.isOnline && (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <div className="flex items-start gap-3">
+            <Power className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" />
+            <div>
+              <h2 className="text-sm font-bold text-navy-900 dark:text-white">
+                You are Currently Offline
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                Go Online so customers can select you directly and you can accept pending requests.
+              </p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={() => toggleWorkerAvailability(currentUser.id)}
-            className="btn-primary mt-5"
+            className="btn-primary text-xs"
           >
             <Power className="h-4 w-4" />
             Go Online Now
           </button>
         </div>
-      ) : incomingRequests.length === 0 ? (
+      )}
+
+      {incomingRequests.length === 0 ? (
         <div className="card-base p-10 text-center">
           <h2 className="text-lg font-bold text-navy-900 dark:text-white">No Pending Requests</h2>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">

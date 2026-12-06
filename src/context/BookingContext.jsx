@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import { INITIAL_SERVICES } from '../data/services'
 import { INITIAL_WORKERS } from '../data/workers'
 import { INITIAL_CUSTOMERS, INITIAL_BOOKINGS } from '../data/mockUsers'
@@ -41,6 +41,9 @@ export function BookingProvider({ children }) {
     const saved = readStorage('bookings', null)
     return Array.isArray(saved) ? saved : INITIAL_BOOKINGS
   })
+  const [bookingsError, setBookingsError] = useState('')
+  const [refreshingBookings, setRefreshingBookings] = useState(false)
+  const activeUserIdRef = useRef(null)
 
   useEffect(() => {
     if (!isSupabaseConfigured) writeStorage('services', services)
@@ -60,6 +63,7 @@ export function BookingProvider({ children }) {
 
   const fetchSupabaseData = useCallback(async (userId) => {
     if (!isSupabaseConfigured || !supabase) return
+    activeUserIdRef.current = userId || null
 
     const [servicesRes, workersRes, reviewsRes] = await Promise.all([
       supabase.from('services').select('*').order('name'),
@@ -79,6 +83,7 @@ export function BookingProvider({ children }) {
     if (!userId) {
       setBookings([])
       setCustomers([])
+      setBookingsError('')
       return
     }
 
@@ -90,7 +95,10 @@ export function BookingProvider({ children }) {
       supabase.from('profiles').select('*').eq('role', 'customer'),
     ])
 
-    if (!bookingsRes.error && Array.isArray(bookingsRes.data)) {
+    if (bookingsRes.error) {
+      setBookingsError(bookingsRes.error.message || 'Could not load bookings.')
+    } else if (Array.isArray(bookingsRes.data)) {
+      setBookingsError('')
       setBookings(bookingsRes.data.map(mapBookingRow))
     }
     if (!customersRes.error && Array.isArray(customersRes.data)) {
@@ -98,34 +106,73 @@ export function BookingProvider({ children }) {
     }
   }, [])
 
+  const refreshBookings = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return
+    setRefreshingBookings(true)
+    try {
+      let uid = activeUserIdRef.current
+      if (!uid) {
+        const { data } = await supabase.auth.getSession()
+        uid = data?.session?.user?.id || null
+      }
+      await fetchSupabaseData(uid)
+    } finally {
+      setRefreshingBookings(false)
+    }
+  }, [fetchSupabaseData])
+
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return
 
     let channel = null
+    let pollTimer = null
     let mounted = true
+    let setupCounter = 0
+    let activeChannelUser = undefined
 
-    const setup = async (userId) => {
-      if (!mounted) return
-      await fetchSupabaseData(userId)
-
+    const clearLiveSync = () => {
+      if (pollTimer) {
+        window.clearInterval(pollTimer)
+        pollTimer = null
+      }
       if (channel) {
         supabase.removeChannel(channel)
         channel = null
       }
+    }
 
+    const setup = async (userId) => {
+      if (!mounted) return
+      const normalizedUid = userId || null
+      await fetchSupabaseData(normalizedUid)
+      if (!mounted) return
+
+      if (activeChannelUser === normalizedUid && channel) {
+        return
+      }
+      activeChannelUser = normalizedUid
+      clearLiveSync()
+
+      setupCounter += 1
       channel = supabase
-        .channel('fixlypm-realtime')
+        .channel(`fixlypm-realtime-${normalizedUid || 'guest'}-${setupCounter}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, () => {
-          fetchSupabaseData(userId)
+          fetchSupabaseData(normalizedUid)
         })
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'worker_profiles' },
           () => {
-            fetchSupabaseData(userId)
+            fetchSupabaseData(normalizedUid)
           }
         )
         .subscribe()
+
+      if (normalizedUid) {
+        pollTimer = window.setInterval(() => {
+          fetchSupabaseData(normalizedUid)
+        }, 10000)
+      }
     }
 
     supabase.auth.getSession().then(({ data }) => {
@@ -136,10 +183,27 @@ export function BookingProvider({ children }) {
       setup(session?.user?.id || null)
     })
 
+    const handleFocus = () => {
+      if (activeUserIdRef.current) {
+        fetchSupabaseData(activeUserIdRef.current)
+      }
+    }
+
+    const handleVisibility = () => {
+      if (!document.hidden && activeUserIdRef.current) {
+        fetchSupabaseData(activeUserIdRef.current)
+      }
+    }
+
+    window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibility)
+
     return () => {
       mounted = false
       authListener?.subscription?.unsubscribe()
-      if (channel) supabase.removeChannel(channel)
+      window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      clearLiveSync()
     }
   }, [fetchSupabaseData])
 
@@ -195,8 +259,9 @@ export function BookingProvider({ children }) {
       if (updates.name !== undefined) {
         await supabase.from('profiles').update({ full_name: updates.name }).eq('id', workerId)
       }
+      await fetchSupabaseData(activeUserIdRef.current || workerId)
     }
-  }, [])
+  }, [fetchSupabaseData])
 
   const toggleWorkerAvailability = useCallback(
     async (workerId) => {
@@ -212,9 +277,10 @@ export function BookingProvider({ children }) {
           .from('worker_profiles')
           .update({ is_online: nextOnline })
           .eq('id', workerId)
+        await fetchSupabaseData(activeUserIdRef.current || workerId)
       }
     },
-    [workers]
+    [workers, fetchSupabaseData]
   )
 
   const createBooking = useCallback(
@@ -726,6 +792,9 @@ export function BookingProvider({ children }) {
         workers,
         customers,
         bookings,
+        bookingsError,
+        refreshingBookings,
+        refreshBookings,
         registerCustomerProfile,
         updateCustomerProfile,
         registerWorkerProfile,

@@ -262,7 +262,8 @@ begin
       format('%s in %s (%s).', new.booking_code, coalesce(new.address->>'area', 'your area'), new.scheduled_time),
       new.booking_code
     from public.worker_profiles wp
-    where wp.service_id = new.service_id and wp.is_online = true;
+    where wp.is_online = true
+      and (wp.service_id = new.service_id or new.service_id = any(wp.service_ids));
   end if;
 
   return new;
@@ -348,6 +349,7 @@ create policy "Authorized users view bookings" on public.bookings for select
   using (
     auth.uid() = customer_id
     or auth.uid() = worker_id
+    or auth.uid() = requested_worker_id
     or public.is_admin()
     or (
       booking_status = 'Pending'
@@ -355,7 +357,6 @@ create policy "Authorized users view bookings" on public.bookings for select
       and exists (
         select 1 from public.worker_profiles wp
         where wp.id = auth.uid()
-          and wp.is_online = true
           and (wp.service_id = bookings.service_id or bookings.service_id = any(wp.service_ids))
       )
     )
@@ -599,5 +600,11 @@ end $$;
 do $$
 begin
   alter publication supabase_realtime add table public.notifications;
+exception when duplicate_object then null;
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.worker_profiles;
 exception when duplicate_object then null;
 end $$;

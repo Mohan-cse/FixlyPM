@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext'
 import { useBooking } from '../context/BookingContext'
 import { useNotifications } from '../context/NotificationContext'
 import { usePreferences } from '../context/PreferencesContext'
+import { getWorkerPendingRequests } from '../utils/bookingFilters'
 
 export function WorkerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -28,23 +29,7 @@ export function WorkerLayout() {
   const { t } = usePreferences()
   const navigate = useNavigate()
 
-  const workerServiceIds =
-    currentUser?.serviceIds && currentUser.serviceIds.length > 0
-      ? currentUser.serviceIds
-      : currentUser?.serviceId
-        ? [currentUser.serviceId]
-        : []
-
-  const pendingMatchingCount = currentUser?.isOnline
-    ? bookings.filter(
-        (b) =>
-          b.bookingStatus === 'Pending' &&
-          !b.workerId &&
-          !(b.rejectedByWorkerIds || []).includes(currentUser.id) &&
-          (b.requestedWorkerId === currentUser.id ||
-            (!b.requestedWorkerId && workerServiceIds.includes(b.serviceId)))
-      ).length
-    : 0
+  const pendingMatchingCount = getWorkerPendingRequests(bookings, currentUser).length
 
   const unreadCount = currentUser
     ? getNotificationsForUser('worker', currentUser.id).filter((n) => !n.read).length
