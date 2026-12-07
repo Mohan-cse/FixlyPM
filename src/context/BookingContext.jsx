@@ -338,7 +338,13 @@ export function BookingProvider({ children }) {
           .single()
 
         if (error && error.message?.toLowerCase().includes('image_data_url')) {
-          const fallbackPayload = { ...bookingRowPayload }
+          const fallbackPayload = {
+            ...bookingRowPayload,
+            address: {
+              ...(bookingRowPayload.address || {}),
+              photoDataUrl: payload.imageDataUrl || '',
+            },
+          }
           delete fallbackPayload.image_data_url
           const retryRes = await supabase
             .from('bookings')
@@ -354,7 +360,8 @@ export function BookingProvider({ children }) {
         }
         const mapped = mapBookingRow({
           ...data,
-          image_data_url: data?.image_data_url || payload.imageDataUrl || '',
+          image_data_url:
+            data?.image_data_url || data?.address?.photoDataUrl || payload.imageDataUrl || '',
         })
         setBookings((prev) => [mapped, ...prev.filter((b) => b.bookingId !== mapped.bookingId)])
         return mapped

@@ -47,6 +47,7 @@ export function BookServicePage() {
 
   const [step, setStep] = useState(preselectedServiceId ? 2 : 1)
   const [submitting, setSubmitting] = useState(false)
+  const [processingPhoto, setProcessingPhoto] = useState(false)
   const [error, setError] = useState('')
   const [gpsStatus, setGpsStatus] = useState('')
   const [createdBooking, setCreatedBooking] = useState(null)
@@ -95,13 +96,18 @@ export function BookServicePage() {
   const handleImageChange = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    const dataUrl = await compressImageFileToDataUrl(file)
-    setForm((prev) => ({
-      ...prev,
-      imageAttachmentName: file.name,
-      imagePreviewUrl: dataUrl,
-      imageDataUrl: dataUrl,
-    }))
+    setProcessingPhoto(true)
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file)
+      setForm((prev) => ({
+        ...prev,
+        imageAttachmentName: file.name,
+        imagePreviewUrl: dataUrl,
+        imageDataUrl: dataUrl,
+      }))
+    } finally {
+      setProcessingPhoto(false)
+    }
   }
 
   const handleAutoFillGps = async () => {
@@ -437,9 +443,11 @@ export function BookServicePage() {
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-surface-subtle p-4 text-sm font-medium text-slate-600 hover:border-electric-400 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-300">
                 <Upload className="h-4 w-4 text-electric-600" />
                 <span>
-                  {form.imageAttachmentName
-                    ? `Selected: ${form.imageAttachmentName}`
-                    : 'Choose an image file'}
+                  {processingPhoto
+                    ? 'Preparing photo for upload...'
+                    : form.imageAttachmentName
+                      ? `Selected: ${form.imageAttachmentName}`
+                      : 'Choose an image file'}
                 </span>
                 <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
               </label>
@@ -922,8 +930,13 @@ export function BookServicePage() {
             )}
 
             {step < 6 ? (
-              <button type="button" onClick={handleNext} className="btn-primary">
-                Continue
+              <button
+                type="button"
+                disabled={processingPhoto}
+                onClick={handleNext}
+                className="btn-primary"
+              >
+                {processingPhoto ? 'Preparing Photo...' : 'Continue'}
                 <ArrowRight className="h-4 w-4" />
               </button>
             ) : (

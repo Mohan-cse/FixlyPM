@@ -11,9 +11,8 @@ import {
   ArrowRight,
   MapPin,
   RefreshCw,
-  Image as ImageIcon,
 } from 'lucide-react'
-import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
+import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
@@ -272,22 +271,7 @@ export function WorkerDashboardPage() {
                       Area: {req.address?.area} • {formatDate(req.scheduledDate)}
                     </span>
                     <div className="flex items-center gap-3">
-                      {req.imageDataUrl && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPhotoModal({
-                              src: req.imageDataUrl,
-                              title: `${req.serviceName} — ${req.bookingId}`,
-                              fileName: req.imageAttachmentName || `${req.bookingId}.jpg`,
-                            })
-                          }
-                          className="inline-flex items-center gap-1 font-bold text-slate-700 hover:underline dark:text-slate-200"
-                        >
-                          <ImageIcon className="h-3.5 w-3.5" />
-                          View Photo
-                        </button>
-                      )}
+                      <WorkPhotoTrigger booking={req} onOpen={setPhotoModal} compact />
                       <Link
                         to="/worker/requests"
                         className="font-bold text-electric-600 hover:underline dark:text-electric-400"
@@ -351,22 +335,7 @@ export function WorkerDashboardPage() {
                       Update Job Progress
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
-                    {job.imageDataUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPhotoModal({
-                            src: job.imageDataUrl,
-                            title: `${job.serviceName} — ${job.bookingId}`,
-                            fileName: job.imageAttachmentName || `${job.bookingId}.jpg`,
-                          })
-                        }
-                        className="btn-secondary px-3 py-1.5 text-xs"
-                      >
-                        <ImageIcon className="h-3.5 w-3.5" />
-                        View Photo
-                      </button>
-                    )}
+                    <WorkPhotoTrigger booking={job} onOpen={setPhotoModal} compact />
                   </div>
                 </div>
               ))}

@@ -13,7 +13,7 @@ import {
   Phone,
   Image as ImageIcon,
 } from 'lucide-react'
-import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
+import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
@@ -264,9 +264,9 @@ export function WorkerJobDetailPage() {
                 </div>
               </div>
             ) : (
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Photo file name: {job.imageAttachmentName}
-              </p>
+              <div className="mt-2.5">
+                <WorkPhotoTrigger booking={job} onOpen={setPhotoModal} />
+              </div>
             )}
           </div>
         )}

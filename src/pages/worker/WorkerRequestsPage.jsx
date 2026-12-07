@@ -11,9 +11,8 @@ import {
   X,
   AlertCircle,
   RefreshCw,
-  Image as ImageIcon,
 } from 'lucide-react'
-import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
+import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import {
@@ -261,36 +260,11 @@ export function WorkerRequestsPage() {
                     <span>Requested: {formatDateTime(req.createdAt)}</span>
                   </div>
 
-                  {req.imageDataUrl ? (
-                    <div className="flex flex-wrap items-center gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPhotoModal({
-                            src: req.imageDataUrl,
-                            title: `${req.serviceName} — ${req.bookingId}`,
-                            fileName: req.imageAttachmentName || `${req.bookingId}.jpg`,
-                          })
-                        }
-                        className="group flex items-center gap-2.5 rounded-xl border border-slate-200 bg-surface-subtle p-1.5 pr-3 text-xs font-bold text-electric-700 hover:border-electric-400 dark:border-navy-700 dark:bg-navy-950 dark:text-electric-300"
-                      >
-                        <img
-                          src={req.imageDataUrl}
-                          alt="Customer issue"
-                          className="h-10 w-10 rounded-lg object-cover"
-                        />
-                        <span className="inline-flex items-center gap-1">
-                          <ImageIcon className="h-3.5 w-3.5" />
-                          View Uploaded Photo
-                        </span>
-                      </button>
+                  {(req.imageDataUrl || req.imageAttachmentName) && (
+                    <div className="pt-2">
+                      <WorkPhotoTrigger booking={req} onOpen={setPhotoModal} />
                     </div>
-                  ) : req.imageAttachmentName ? (
-                    <p className="pt-1 text-xs text-slate-500 dark:text-slate-400">
-                      <ImageIcon className="mr-1 inline h-3.5 w-3.5 text-slate-400" />
-                      Photo file attached: {req.imageAttachmentName}
-                    </p>
-                  ) : null}
+                  )}
                 </div>
 
                 <div className="flex flex-col items-start justify-between gap-3 border-t border-slate-100 pt-4 dark:border-navy-800 lg:items-end lg:border-t-0 lg:pt-0">
@@ -371,14 +345,18 @@ export function WorkerRequestsPage() {
                 )}
               </div>
 
-              {selectedRequest.imageDataUrl && (
+              {(selectedRequest.imageDataUrl || selectedRequest.imageAttachmentName) && (
                 <div className="rounded-xl border border-slate-100 p-3 dark:border-navy-800">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="text-xs font-bold uppercase text-slate-400">
                       Customer Uploaded Photo
                     </p>
-                    <button
-                      type="button"
+                    <WorkPhotoTrigger booking={selectedRequest} onOpen={setPhotoModal} compact />
+                  </div>
+                  {selectedRequest.imageDataUrl ? (
+                    <img
+                      src={selectedRequest.imageDataUrl}
+                      alt="Customer problem upload"
                       onClick={() =>
                         setPhotoModal({
                           src: selectedRequest.imageDataUrl,
@@ -388,25 +366,13 @@ export function WorkerRequestsPage() {
                             `${selectedRequest.bookingId}.jpg`,
                         })
                       }
-                      className="text-xs font-bold text-electric-600 hover:underline dark:text-electric-400"
-                    >
-                      Open Full Size ↗
-                    </button>
-                  </div>
-                  <img
-                    src={selectedRequest.imageDataUrl}
-                    alt="Customer problem upload"
-                    onClick={() =>
-                      setPhotoModal({
-                        src: selectedRequest.imageDataUrl,
-                        title: `${selectedRequest.serviceName} — ${selectedRequest.bookingId}`,
-                        fileName:
-                          selectedRequest.imageAttachmentName ||
-                          `${selectedRequest.bookingId}.jpg`,
-                      })
-                    }
-                    className="max-h-48 w-full cursor-pointer rounded-xl object-cover"
-                  />
+                      className="max-h-48 w-full cursor-pointer rounded-xl object-cover"
+                    />
+                  ) : (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Attached filename: {selectedRequest.imageAttachmentName}
+                    </p>
+                  )}
                 </div>
               )}
 
