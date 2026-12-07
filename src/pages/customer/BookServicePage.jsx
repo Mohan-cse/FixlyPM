@@ -21,6 +21,7 @@ import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { TIME_SLOTS } from '../../utils/constants'
 import { formatDate, getTodayInputDate } from '../../utils/formatters'
+import { compressImageFileToDataUrl } from '../../utils/imageUtils'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
 import { WorkerAvatar } from '../../components/common/WorkerAvatar'
 
@@ -58,6 +59,7 @@ export function BookServicePage() {
     additionalRequirements: '',
     imageAttachmentName: '',
     imagePreviewUrl: '',
+    imageDataUrl: '',
     building: currentUser?.address?.building || '',
     street: currentUser?.address?.street || '',
     area: preselectedArea,
@@ -90,14 +92,15 @@ export function BookServicePage() {
   const resolvedServiceType =
     form.customServiceType.trim() || form.serviceSubType || `General ${selectedService?.name || ''} Work`
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    const previewUrl = URL.createObjectURL(file)
+    const dataUrl = await compressImageFileToDataUrl(file)
     setForm((prev) => ({
       ...prev,
       imageAttachmentName: file.name,
-      imagePreviewUrl: previewUrl,
+      imagePreviewUrl: dataUrl,
+      imageDataUrl: dataUrl,
     }))
   }
 
@@ -198,6 +201,7 @@ export function BookServicePage() {
         problemDescription: `[${resolvedServiceType}] ${form.problemDescription.trim()}`,
         additionalRequirements: form.additionalRequirements.trim(),
         imageAttachmentName: form.imageAttachmentName,
+        imageDataUrl: form.imageDataUrl,
         address: {
           building: form.building.trim(),
           street: form.street.trim(),
@@ -440,11 +444,27 @@ export function BookServicePage() {
                 <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
               </label>
               {form.imagePreviewUrl && (
-                <img
-                  src={form.imagePreviewUrl}
-                  alt="Attached problem preview"
-                  className="mt-3 h-28 rounded-xl border border-slate-200 object-cover dark:border-navy-700"
-                />
+                <div className="mt-3 flex items-center gap-3">
+                  <img
+                    src={form.imagePreviewUrl}
+                    alt="Attached problem preview"
+                    className="h-28 rounded-xl border border-slate-200 object-cover dark:border-navy-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        imageAttachmentName: '',
+                        imagePreviewUrl: '',
+                        imageDataUrl: '',
+                      }))
+                    }
+                    className="text-xs font-semibold text-red-600 hover:underline dark:text-red-400"
+                  >
+                    Remove Photo
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -777,6 +797,18 @@ export function BookServicePage() {
                 <p className="mt-1 text-sm text-navy-800 dark:text-slate-200">
                   {form.problemDescription}
                 </p>
+                {form.imagePreviewUrl && (
+                  <div className="mt-3">
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Attached Photo ({form.imageAttachmentName})
+                    </p>
+                    <img
+                      src={form.imagePreviewUrl}
+                      alt="Booking issue attachment"
+                      className="mt-1.5 h-24 rounded-xl border border-slate-200 object-cover dark:border-navy-700"
+                    />
+                  </div>
+                )}
               </div>
               <div>
                 <p className="text-xs font-bold uppercase text-slate-400">Service Address</p>

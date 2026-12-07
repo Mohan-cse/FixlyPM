@@ -307,37 +307,55 @@ export function BookingProvider({ children }) {
       ]
 
       if (isSupabaseConfigured && supabase) {
-        const { data, error } = await supabase
+        const bookingRowPayload = {
+          booking_code: bookingCode,
+          customer_id: payload.customerId,
+          customer_name: payload.customerName,
+          customer_mobile: payload.customerMobile || '',
+          requested_worker_id: requestedWorker ? requestedWorker.id : null,
+          service_id: payload.serviceId,
+          service_name: service?.name || payload.serviceName || 'Home Service',
+          problem_description: payload.problemDescription,
+          additional_requirements: payload.additionalRequirements || '',
+          image_attachment_name: payload.imageAttachmentName || '',
+          image_data_url: payload.imageDataUrl || '',
+          address: payload.address,
+          scheduled_date: payload.scheduledDate,
+          scheduled_time: payload.scheduledTime,
+          is_asap: Boolean(payload.isAsap),
+          estimated_service_charge: serviceCharge,
+          platform_fee: platformFee,
+          estimated_price: serviceCharge + platformFee,
+          booking_status: 'Pending',
+          completion_otp: completionOtp,
+          status_history: initialHistory,
+        }
+
+        let { data, error } = await supabase
           .from('bookings')
-          .insert({
-            booking_code: bookingCode,
-            customer_id: payload.customerId,
-            customer_name: payload.customerName,
-            customer_mobile: payload.customerMobile || '',
-            requested_worker_id: requestedWorker ? requestedWorker.id : null,
-            service_id: payload.serviceId,
-            service_name: service?.name || payload.serviceName || 'Home Service',
-            problem_description: payload.problemDescription,
-            additional_requirements: payload.additionalRequirements || '',
-            image_attachment_name: payload.imageAttachmentName || '',
-            address: payload.address,
-            scheduled_date: payload.scheduledDate,
-            scheduled_time: payload.scheduledTime,
-            is_asap: Boolean(payload.isAsap),
-            estimated_service_charge: serviceCharge,
-            platform_fee: platformFee,
-            estimated_price: serviceCharge + platformFee,
-            booking_status: 'Pending',
-            completion_otp: completionOtp,
-            status_history: initialHistory,
-          })
+          .insert(bookingRowPayload)
           .select('*, reviews(*)')
           .single()
+
+        if (error && error.message?.toLowerCase().includes('image_data_url')) {
+          const fallbackPayload = { ...bookingRowPayload }
+          delete fallbackPayload.image_data_url
+          const retryRes = await supabase
+            .from('bookings')
+            .insert(fallbackPayload)
+            .select('*, reviews(*)')
+            .single()
+          data = retryRes.data
+          error = retryRes.error
+        }
 
         if (error) {
           throw new Error(error.message)
         }
-        const mapped = mapBookingRow(data)
+        const mapped = mapBookingRow({
+          ...data,
+          image_data_url: data?.image_data_url || payload.imageDataUrl || '',
+        })
         setBookings((prev) => [mapped, ...prev.filter((b) => b.bookingId !== mapped.bookingId)])
         return mapped
       }
@@ -354,6 +372,7 @@ export function BookingProvider({ children }) {
         problemDescription: payload.problemDescription,
         additionalRequirements: payload.additionalRequirements || '',
         imageAttachmentName: payload.imageAttachmentName || '',
+        imageDataUrl: payload.imageDataUrl || '',
         address: payload.address,
         scheduledDate: payload.scheduledDate,
         scheduledTime: payload.scheduledTime,

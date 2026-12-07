@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Clock, MapPin, ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react'
+import { Calendar, Clock, MapPin, ArrowRight, CheckCircle2, RefreshCw, Image as ImageIcon } from 'lucide-react'
+import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
@@ -26,6 +27,7 @@ export function WorkerJobsPage() {
     refreshingBookings,
   } = useBooking()
   const [activeTab, setActiveTab] = useState('pending')
+  const [photoModal, setPhotoModal] = useState(null)
   const [feedback, setFeedback] = useState('')
 
   useEffect(() => {
@@ -178,6 +180,29 @@ export function WorkerJobsPage() {
                       {job.address?.area}, {job.address?.city}
                     </span>
                   </div>
+                  {job.imageDataUrl && (
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPhotoModal({
+                            src: job.imageDataUrl,
+                            title: `${job.serviceName} — ${job.bookingId}`,
+                            fileName: job.imageAttachmentName || `${job.bookingId}.jpg`,
+                          })
+                        }
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-surface-subtle p-1.5 pr-3 text-xs font-bold text-electric-700 hover:border-electric-400 dark:border-navy-700 dark:bg-navy-950 dark:text-electric-300"
+                      >
+                        <img
+                          src={job.imageDataUrl}
+                          alt="Customer issue"
+                          className="h-9 w-9 rounded-lg object-cover"
+                        />
+                        <ImageIcon className="h-3.5 w-3.5" />
+                        View Photo
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-3 dark:border-navy-800 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
@@ -213,6 +238,7 @@ export function WorkerJobsPage() {
           ))}
         </div>
       )}
+      <PhotoViewerModal photo={photoModal} onClose={() => setPhotoModal(null)} />
     </div>
   )
 }

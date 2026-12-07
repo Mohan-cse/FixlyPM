@@ -90,6 +90,7 @@ export function mapBookingRow(row) {
     problemDescription: row.problem_description,
     additionalRequirements: row.additional_requirements || '',
     imageAttachmentName: row.image_attachment_name || '',
+    imageDataUrl: row.image_data_url || '',
     address: row.address || {},
     scheduledDate: row.scheduled_date,
     scheduledTime: row.scheduled_time,

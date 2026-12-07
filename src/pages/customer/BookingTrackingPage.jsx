@@ -12,7 +12,9 @@ import {
   KeyRound,
   Navigation,
   Phone,
+  Image as ImageIcon,
 } from 'lucide-react'
+import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
@@ -38,6 +40,7 @@ export function BookingTrackingPage() {
   const { liveLocationEnabled, liveCoords, t } = usePreferences()
 
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [photoModal, setPhotoModal] = useState(null)
   const [feedback, setFeedback] = useState('')
 
   const booking = bookings.find(
@@ -194,6 +197,47 @@ export function BookingTrackingPage() {
             </div>
           </div>
         </div>
+
+        {booking.imageDataUrl && (
+          <div className="mt-5 border-t border-slate-100 pt-5 dark:border-navy-800">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Attached Issue Photo
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setPhotoModal({
+                    src: booking.imageDataUrl,
+                    title: `${booking.serviceName} — ${booking.bookingId}`,
+                    fileName: booking.imageAttachmentName || `${booking.bookingId}.jpg`,
+                  })
+                }
+                className="overflow-hidden rounded-xl border border-slate-200 dark:border-navy-700"
+              >
+                <img
+                  src={booking.imageDataUrl}
+                  alt="Attached booking issue"
+                  className="h-24 w-36 object-cover"
+                />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setPhotoModal({
+                    src: booking.imageDataUrl,
+                    title: `${booking.serviceName} — ${booking.bookingId}`,
+                    fileName: booking.imageAttachmentName || `${booking.bookingId}.jpg`,
+                  })
+                }
+                className="btn-secondary px-3.5 py-2 text-xs"
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+                View Full Photo
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Assigned Worker & Status Timeline */}
@@ -393,6 +437,7 @@ export function BookingTrackingPage() {
           </div>
         </div>
       </div>
+      <PhotoViewerModal photo={photoModal} onClose={() => setPhotoModal(null)} />
     </div>
   )
 }

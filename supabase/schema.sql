@@ -92,6 +92,7 @@ create table if not exists public.bookings (
   problem_description text not null,
   additional_requirements text not null default '',
   image_attachment_name text not null default '',
+  image_data_url text not null default '',
   address jsonb not null,
   scheduled_date date not null,
   scheduled_time text not null,
@@ -108,6 +109,7 @@ create table if not exists public.bookings (
 );
 
 alter table public.bookings add column if not exists image_attachment_name text not null default '';
+alter table public.bookings add column if not exists image_data_url text not null default '';
 alter table public.bookings add column if not exists rejected_by_worker_ids uuid[] not null default '{}';
 alter table public.bookings add column if not exists completion_otp text not null default '';
 alter table public.bookings add column if not exists customer_mobile text not null default '';

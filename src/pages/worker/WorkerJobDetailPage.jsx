@@ -11,7 +11,9 @@ import {
   AlertCircle,
   KeyRound,
   Phone,
+  Image as ImageIcon,
 } from 'lucide-react'
+import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
@@ -48,6 +50,7 @@ export function WorkerJobDetailPage() {
   const [otpInput, setOtpInput] = useState('')
   const [feedback, setFeedback] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const [photoModal, setPhotoModal] = useState(null)
 
   const job = bookings.find((b) => b.bookingId === id)
 
@@ -213,6 +216,60 @@ export function WorkerJobDetailPage() {
             </div>
           </div>
         </div>
+
+        {(job.imageDataUrl || job.imageAttachmentName) && (
+          <div className="mt-5 border-t border-slate-100 pt-5 dark:border-navy-800">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Customer Uploaded Issue Photo
+            </p>
+            {job.imageDataUrl ? (
+              <div className="mt-2.5 flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPhotoModal({
+                      src: job.imageDataUrl,
+                      title: `${job.serviceName} — ${job.bookingId}`,
+                      fileName: job.imageAttachmentName || `${job.bookingId}.jpg`,
+                    })
+                  }
+                  className="group overflow-hidden rounded-2xl border border-slate-200 dark:border-navy-700"
+                >
+                  <img
+                    src={job.imageDataUrl}
+                    alt="Customer uploaded issue"
+                    className="h-28 w-40 object-cover transition-transform group-hover:scale-105"
+                  />
+                </button>
+                <div className="space-y-1.5">
+                  {job.imageAttachmentName && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      File: {job.imageAttachmentName}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhotoModal({
+                        src: job.imageDataUrl,
+                        title: `${job.serviceName} — ${job.bookingId}`,
+                        fileName: job.imageAttachmentName || `${job.bookingId}.jpg`,
+                      })
+                    }
+                    className="btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    View Full Photo
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Photo file name: {job.imageAttachmentName}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Worker Progress Action Buttons + OTP Completion */}
@@ -341,6 +398,7 @@ export function WorkerJobDetailPage() {
           ))}
         </div>
       </div>
+      <PhotoViewerModal photo={photoModal} onClose={() => setPhotoModal(null)} />
     </div>
   )
 }
