@@ -10,7 +10,11 @@ import {
   AlertCircle,
   CheckCircle2,
   Power,
+  Image as ImageIcon,
+  ShieldCheck,
+  XCircle,
 } from 'lucide-react'
+import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
@@ -114,6 +118,8 @@ export function AdminDashboardPage() {
   } = useBooking()
 
   const [tab, setTab] = useState('bookings')
+  const [photoModal, setPhotoModal] = useState(null)
+  const [rejectNotes, setRejectNotes] = useState({})
   const [newService, setNewService] = useState({
     name: '',
     shortDescription: '',
@@ -227,7 +233,7 @@ export function AdminDashboardPage() {
                     {b.address?.area} • {formatDate(b.scheduledDate)}
                   </td>
                   <td className="py-3 font-bold text-navy-900 dark:text-white">
-                    {formatCurrency(b.estimatedPrice)}
+                    {b.estimatedPrice > 0 ? formatCurrency(b.estimatedPrice) : 'On-Site Quote'}
                   </td>
                   <td className="py-3">
                     <StatusBadge status={b.bookingStatus} />
@@ -249,17 +255,20 @@ export function AdminDashboardPage() {
                 <th className="pb-3 font-semibold">Profession</th>
                 <th className="pb-3 font-semibold">Location</th>
                 <th className="pb-3 font-semibold">Status</th>
+                <th className="pb-3 font-semibold">ID &amp; Docs</th>
                 <th className="pb-3 font-semibold">Verification</th>
                 <th className="pb-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-navy-800">
-              {workers.map((w) => (
+              {workers.map((w) => {
+                const status = w.verificationStatus || (w.demoVerified ? 'verified' : 'pending')
+                return (
                 <tr key={w.id}>
                   <td className="py-3 font-bold text-navy-900 dark:text-white">{w.name}</td>
                   <td className="py-3 text-slate-600 dark:text-slate-300">{w.profession}</td>
                   <td className="py-3 text-xs text-slate-500 dark:text-slate-400">
-                    {w.serviceArea}
+                    {w.serviceArea || '—'}
                   </td>
                   <td className="py-3">
                     <span
@@ -272,30 +281,115 @@ export function AdminDashboardPage() {
                       {w.isOnline ? 'Online' : 'Offline'}
                     </span>
                   </td>
-                  <td className="py-3 text-xs font-semibold text-electric-700 dark:text-electric-400">
-                    {w.demoVerified ? 'Verified Pro' : 'Pending'}
+                  <td className="space-y-1 py-3 text-xs">
+                    {w.idProofDataUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPhotoModal({
+                            src: w.idProofDataUrl,
+                            title: `Govt ID — ${w.name}`,
+                            fileName: w.idProofName || 'id-proof.jpg',
+                          })
+                        }
+                        className="inline-flex items-center gap-1 font-bold text-electric-600 hover:underline dark:text-electric-400"
+                      >
+                        <ImageIcon className="h-3.5 w-3.5" />
+                        View Govt ID
+                      </button>
+                    ) : (
+                      <span className="text-slate-400">No ID uploaded</span>
+                    )}
+                    {w.tradeCertDataUrl && (
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPhotoModal({
+                              src: w.tradeCertDataUrl,
+                              title: `Trade Certificate — ${w.name}`,
+                              fileName: w.tradeCertName || 'trade-cert.jpg',
+                            })
+                          }
+                          className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                        >
+                          <ImageIcon className="h-3.5 w-3.5" />
+                          View Certificate
+                        </button>
+                      </div>
+                    )}
                   </td>
-                  <td className="space-x-2 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => toggleWorkerAvailability(w.id)}
-                      className="btn-secondary px-2.5 py-1 text-xs"
+                  <td className="py-3 text-xs font-semibold">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 ${
+                        status === 'verified'
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                          : status === 'rejected'
+                            ? 'bg-red-50 text-red-700 dark:bg-red-500/20 dark:text-red-300'
+                            : 'bg-amber-50 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+                      }`}
                     >
-                      <Power className="h-3 w-3" />
-                      Toggle Online
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateWorkerProfile(w.id, { demoVerified: !w.demoVerified })
+                      {status === 'verified'
+                        ? 'ID Verified Pro'
+                        : status === 'rejected'
+                          ? 'Rejected'
+                          : 'Pending Review'}
+                    </span>
+                  </td>
+                  <td className="space-y-1.5 py-3 text-right">
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleWorkerAvailability(w.id)}
+                        className="btn-secondary px-2.5 py-1 text-xs"
+                      >
+                        <Power className="h-3 w-3" />
+                        Toggle Online
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateWorkerProfile(w.id, {
+                            demoVerified: true,
+                            verificationStatus: 'verified',
+                            verificationNotes: '',
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700"
+                      >
+                        <ShieldCheck className="h-3 w-3" />
+                        Approve Pro
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateWorkerProfile(w.id, {
+                            demoVerified: false,
+                            verificationStatus: 'rejected',
+                            verificationNotes:
+                              rejectNotes[w.id]?.trim() ||
+                              'Please upload a clearer Government ID photo.',
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-xl bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300"
+                      >
+                        <XCircle className="h-3 w-3" />
+                        Reject
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={rejectNotes[w.id] || ''}
+                      onChange={(e) =>
+                        setRejectNotes((prev) => ({ ...prev, [w.id]: e.target.value }))
                       }
-                      className="btn-secondary px-2.5 py-1 text-xs"
-                    >
-                      Toggle Verified
-                    </button>
+                      placeholder="Optional rejection reason..."
+                      className="w-48 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] dark:border-navy-700 dark:bg-navy-950"
+                    />
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -418,6 +512,7 @@ export function AdminDashboardPage() {
           </div>
         </div>
       )}
+      <PhotoViewerModal photo={photoModal} onClose={() => setPhotoModal(null)} />
     </div>
   )
 }

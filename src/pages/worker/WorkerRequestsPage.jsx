@@ -11,8 +11,10 @@ import {
   X,
   AlertCircle,
   RefreshCw,
+  PhoneCall,
 } from 'lucide-react'
 import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
+import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import {
@@ -235,6 +237,12 @@ export function WorkerRequestsPage() {
                         Open Category
                       </span>
                     )}
+                    {req.callbackRequested && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                        <PhoneCall className="h-3 w-3" />
+                        Call-Back Requested
+                      </span>
+                    )}
                   </div>
 
                   <h2 className="text-lg font-bold text-navy-900 dark:text-white">
@@ -260,9 +268,10 @@ export function WorkerRequestsPage() {
                     <span>Requested: {formatDateTime(req.createdAt)}</span>
                   </div>
 
-                  {(req.imageDataUrl || req.imageAttachmentName) && (
-                    <div className="pt-2">
+                  {(req.imageDataUrl || req.imageAttachmentName || req.voiceNoteDataUrl) && (
+                    <div className="space-y-2 pt-2">
                       <WorkPhotoTrigger booking={req} onOpen={setPhotoModal} />
+                      <VoiceNotePlayer src={req.voiceNoteDataUrl} compact />
                     </div>
                   )}
                 </div>
@@ -345,33 +354,44 @@ export function WorkerRequestsPage() {
                 )}
               </div>
 
-              {(selectedRequest.imageDataUrl || selectedRequest.imageAttachmentName) && (
-                <div className="rounded-xl border border-slate-100 p-3 dark:border-navy-800">
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase text-slate-400">
-                      Customer Uploaded Photo
-                    </p>
-                    <WorkPhotoTrigger booking={selectedRequest} onOpen={setPhotoModal} compact />
-                  </div>
-                  {selectedRequest.imageDataUrl ? (
-                    <img
-                      src={selectedRequest.imageDataUrl}
-                      alt="Customer problem upload"
-                      onClick={() =>
-                        setPhotoModal({
-                          src: selectedRequest.imageDataUrl,
-                          title: `${selectedRequest.serviceName} — ${selectedRequest.bookingId}`,
-                          fileName:
-                            selectedRequest.imageAttachmentName ||
-                            `${selectedRequest.bookingId}.jpg`,
-                        })
-                      }
-                      className="max-h-48 w-full cursor-pointer rounded-xl object-cover"
-                    />
-                  ) : (
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Attached filename: {selectedRequest.imageAttachmentName}
-                    </p>
+              {(selectedRequest.imageDataUrl ||
+                selectedRequest.imageAttachmentName ||
+                selectedRequest.voiceNoteDataUrl) && (
+                <div className="space-y-2.5 rounded-xl border border-slate-100 p-3 dark:border-navy-800">
+                  <VoiceNotePlayer src={selectedRequest.voiceNoteDataUrl} />
+                  {(selectedRequest.imageDataUrl || selectedRequest.imageAttachmentName) && (
+                    <div>
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="text-xs font-bold uppercase text-slate-400">
+                          Customer Uploaded Photo
+                        </p>
+                        <WorkPhotoTrigger
+                          booking={selectedRequest}
+                          onOpen={setPhotoModal}
+                          compact
+                        />
+                      </div>
+                      {selectedRequest.imageDataUrl ? (
+                        <img
+                          src={selectedRequest.imageDataUrl}
+                          alt="Customer problem upload"
+                          onClick={() =>
+                            setPhotoModal({
+                              src: selectedRequest.imageDataUrl,
+                              title: `${selectedRequest.serviceName} — ${selectedRequest.bookingId}`,
+                              fileName:
+                                selectedRequest.imageAttachmentName ||
+                                `${selectedRequest.bookingId}.jpg`,
+                            })
+                          }
+                          className="max-h-48 w-full cursor-pointer rounded-xl object-cover"
+                        />
+                      ) : (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Attached filename: {selectedRequest.imageAttachmentName}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               )}

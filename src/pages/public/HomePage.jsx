@@ -17,6 +17,9 @@ import {
   TrendingUp,
   ClipboardList,
   Sparkles,
+  PhoneCall,
+  Mic,
+  BellRing,
 } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
@@ -102,6 +105,16 @@ export function HomePage() {
 
   const popularServices = services.filter((s) => s.popular).slice(0, 8)
   const onlineWorkerCount = workers.filter((w) => w.isOnline).length
+  const verifiedWorkerCount = workers.filter(
+    (w) => w.demoVerified || w.verificationStatus === 'verified'
+  ).length
+  const activeNeighborhoods = Array.from(
+    new Set(
+      workers
+        .map((w) => (w.serviceArea || '').split(',')[0]?.trim())
+        .filter(Boolean)
+    )
+  )
 
   const handleHeroSearch = (e) => {
     e.preventDefault()
@@ -194,9 +207,13 @@ export function HomePage() {
                   {t('heroBookNow')}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-                <a href="#services" className="btn-secondary px-6 py-3">
-                  {t('heroExplore')}
-                </a>
+                <Link
+                  to="/customer/book-service?mode=callback"
+                  className="btn-secondary px-5 py-3"
+                >
+                  <PhoneCall className="h-4 w-4 text-electric-600" />
+                  Voice / Call-Back Booking
+                </Link>
                 <Link
                   to="/worker/login"
                   className="ml-1 text-sm font-semibold text-navy-700 underline-offset-4 hover:text-electric-600 hover:underline dark:text-electric-300"
@@ -212,15 +229,21 @@ export function HomePage() {
                     {onlineWorkerCount > 0 ? `${onlineWorkerCount} Online Now` : 'Live Dispatch'}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Verified nearby specialists
+                    {verifiedWorkerCount > 0
+                      ? `${verifiedWorkerCount} ID-verified neighborhood pros`
+                      : 'Local neighborhood specialists'}
                   </p>
                 </div>
                 <div>
                   <p className="text-lg font-extrabold text-navy-900 dark:text-white">
-                    {services.length} Categories
+                    {activeNeighborhoods.length > 0
+                      ? `${activeNeighborhoods.length} Local Areas`
+                      : `${services.length} Categories`}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    All essential home repairs
+                    {activeNeighborhoods.length > 0
+                      ? activeNeighborhoods.slice(0, 3).join(', ')
+                      : 'Hyper-local community coverage'}
                   </p>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -561,6 +584,51 @@ export function HomePage() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* COMMUNITY ACCESSIBILITY & HYPER-LOCAL IMPACT STRIP */}
+      <section className="border-y border-slate-200 bg-white py-10 dark:border-navy-800 dark:bg-navy-900">
+        <div className="mx-auto grid max-w-7xl gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
+          <div className="rounded-2xl border border-slate-200 bg-surface-subtle p-4 dark:border-navy-700 dark:bg-navy-950">
+            <BellRing className="h-5 w-5 text-electric-600" />
+            <h3 className="mt-2 text-sm font-bold text-navy-900 dark:text-white">
+              Instant Worker Mobile Alerts
+            </h3>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Sound &amp; browser push alerts plus 1-tap WhatsApp/SMS notifications so technicians never
+              miss local jobs.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-surface-subtle p-4 dark:border-navy-700 dark:bg-navy-950">
+            <ShieldCheck className="h-5 w-5 text-emerald-600" />
+            <h3 className="mt-2 text-sm font-bold text-navy-900 dark:text-white">
+              Govt ID &amp; Admin Verification
+            </h3>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Technicians upload Government ID &amp; certificates reviewed by Admins before earning
+              the Verified Pro badge.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-surface-subtle p-4 dark:border-navy-700 dark:bg-navy-950">
+            <Mic className="h-5 w-5 text-electric-600" />
+            <h3 className="mt-2 text-sm font-bold text-navy-900 dark:text-white">
+              Voice Notes &amp; Easy Call-Back
+            </h3>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Customers can speak in Tamil/English or tap Call-Back instead of typing long forms.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-surface-subtle p-4 dark:border-navy-700 dark:bg-navy-950">
+            <MapPin className="h-5 w-5 text-emerald-600" />
+            <h3 className="mt-2 text-sm font-bold text-navy-900 dark:text-white">
+              Hyper-Local First Matching
+            </h3>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+              Connects each neighborhood directly with nearby trusted professionals and fair
+              on-site quotes.
+            </p>
           </div>
         </div>
       </section>

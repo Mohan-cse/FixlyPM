@@ -36,11 +36,33 @@ export function WorkerAvatar({ worker, size = 'md', showStatus = true }) {
   )
 }
 
-export function DemoVerifiedBadge() {
+export function DemoVerifiedBadge({ worker = null }) {
+  const status = worker?.verificationStatus
+  const isVerified = worker ? Boolean(worker.demoVerified || status === 'verified') : true
+  const isRejected = worker && status === 'rejected'
+
+  if (isRejected) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+        <ShieldCheck className="h-3.5 w-3.5" />
+        ID Resubmit Needed
+      </span>
+    )
+  }
+
+  if (!isVerified) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+        <ShieldCheck className="h-3.5 w-3.5" />
+        {worker?.idProofDataUrl ? 'ID Submitted (Review)' : 'Verification Pending'}
+      </span>
+    )
+  }
+
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-electric-200 bg-electric-50 px-2.5 py-0.5 text-xs font-semibold text-electric-700 dark:border-electric-500/30 dark:bg-electric-500/15 dark:text-electric-300">
+    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
       <ShieldCheck className="h-3.5 w-3.5" />
-      Verified Pro
+      ID Verified Pro
     </span>
   )
 }

@@ -46,7 +46,7 @@ export function WorkerProfilePage() {
                 <h1 className="text-2xl font-extrabold text-navy-900 dark:text-white">
                   {worker.name}
                 </h1>
-                <DemoVerifiedBadge />
+                <DemoVerifiedBadge worker={worker} />
               </div>
               <p className="mt-1 text-sm font-semibold text-electric-600 dark:text-electric-400">
                 {worker.profession} • {service?.name || 'Home Service'}

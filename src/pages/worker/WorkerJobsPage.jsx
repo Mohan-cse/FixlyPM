@@ -1,7 +1,16 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Clock, MapPin, ArrowRight, CheckCircle2, RefreshCw } from 'lucide-react'
+import {
+  Calendar,
+  Clock,
+  MapPin,
+  ArrowRight,
+  CheckCircle2,
+  RefreshCw,
+  PhoneCall,
+} from 'lucide-react'
 import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
+import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
@@ -159,6 +168,12 @@ export function WorkerJobsPage() {
                     ) : (
                       <StatusBadge status={job.bookingStatus} />
                     )}
+                    {job.callbackRequested && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                        <PhoneCall className="h-3 w-3" />
+                        Call-Back Requested
+                      </span>
+                    )}
                   </div>
                   <h2 className="text-lg font-bold text-navy-900 dark:text-white">
                     {job.serviceName} • {job.customerName}
@@ -180,9 +195,10 @@ export function WorkerJobsPage() {
                       {job.address?.area}, {job.address?.city}
                     </span>
                   </div>
-                  {(job.imageDataUrl || job.imageAttachmentName) && (
-                    <div className="pt-2">
+                  {(job.imageDataUrl || job.imageAttachmentName || job.voiceNoteDataUrl) && (
+                    <div className="space-y-2 pt-2">
                       <WorkPhotoTrigger booking={job} onOpen={setPhotoModal} />
+                      <VoiceNotePlayer src={job.voiceNoteDataUrl} compact />
                     </div>
                   )}
                 </div>

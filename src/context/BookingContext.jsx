@@ -232,6 +232,7 @@ export function BookingProvider({ children }) {
   }, [])
 
   const updateWorkerProfile = useCallback(async (workerId, updates) => {
+    const existingWorker = workers.find((w) => w.id === workerId)
     setWorkers((prev) =>
       prev.map((wrk) => (wrk.id === workerId ? { ...wrk, ...updates } : wrk))
     )
@@ -249,19 +250,62 @@ export function BookingProvider({ children }) {
       if (updates.description !== undefined) workerPatch.description = updates.description
       if (updates.liveLocation !== undefined) workerPatch.live_location = updates.liveLocation
       if (updates.avatarBg !== undefined) workerPatch.avatar_bg = updates.avatarBg
-      if (updates.demoVerified !== undefined) {
+      if (updates.idProofName !== undefined) workerPatch.id_proof_name = updates.idProofName
+      if (updates.idProofDataUrl !== undefined) workerPatch.id_proof_data_url = updates.idProofDataUrl
+      if (updates.tradeCertName !== undefined) workerPatch.trade_cert_name = updates.tradeCertName
+      if (updates.tradeCertDataUrl !== undefined) workerPatch.trade_cert_data_url = updates.tradeCertDataUrl
+      if (updates.verificationNotes !== undefined) {
+        workerPatch.verification_notes = updates.verificationNotes
+      }
+      if (updates.whatsappAlertsEnabled !== undefined) {
+        workerPatch.whatsapp_alerts_enabled = Boolean(updates.whatsappAlertsEnabled)
+      }
+      if (updates.verificationStatus !== undefined) {
+        workerPatch.verification_status = updates.verificationStatus
+      } else if (updates.demoVerified !== undefined) {
         workerPatch.verification_status = updates.demoVerified ? 'verified' : 'pending'
       }
 
       if (Object.keys(workerPatch).length > 0) {
-        await supabase.from('worker_profiles').update(workerPatch).eq('id', workerId)
+        const { error } = await supabase
+          .from('worker_profiles')
+          .update(workerPatch)
+          .eq('id', workerId)
+
+        if (
+          error &&
+          /(id_proof_|trade_cert_|verification_notes|whatsapp_alerts_enabled)/i.test(
+            error.message || ''
+          )
+        ) {
+          const fallbackPatch = { ...workerPatch }
+          delete fallbackPatch.id_proof_name
+          delete fallbackPatch.id_proof_data_url
+          delete fallbackPatch.trade_cert_name
+          delete fallbackPatch.trade_cert_data_url
+          delete fallbackPatch.verification_notes
+          delete fallbackPatch.whatsapp_alerts_enabled
+          fallbackPatch.live_location = {
+            ...(existingWorker?.liveLocation || {}),
+            ...(updates.liveLocation || {}),
+            idProofName: updates.idProofName ?? existingWorker?.idProofName ?? '',
+            idProofDataUrl: updates.idProofDataUrl ?? existingWorker?.idProofDataUrl ?? '',
+            tradeCertName: updates.tradeCertName ?? existingWorker?.tradeCertName ?? '',
+            tradeCertDataUrl: updates.tradeCertDataUrl ?? existingWorker?.tradeCertDataUrl ?? '',
+            verificationNotes:
+              updates.verificationNotes ?? existingWorker?.verificationNotes ?? '',
+            whatsappAlertsEnabled:
+              updates.whatsappAlertsEnabled ?? existingWorker?.whatsappAlertsEnabled ?? true,
+          }
+          await supabase.from('worker_profiles').update(fallbackPatch).eq('id', workerId)
+        }
       }
       if (updates.name !== undefined) {
         await supabase.from('profiles').update({ full_name: updates.name }).eq('id', workerId)
       }
       await fetchSupabaseData(activeUserIdRef.current || workerId)
     }
-  }, [fetchSupabaseData])
+  }, [workers, fetchSupabaseData])
 
   const toggleWorkerAvailability = useCallback(
     async (workerId) => {
@@ -319,6 +363,8 @@ export function BookingProvider({ children }) {
           additional_requirements: payload.additionalRequirements || '',
           image_attachment_name: payload.imageAttachmentName || '',
           image_data_url: payload.imageDataUrl || '',
+          voice_note_data_url: payload.voiceNoteDataUrl || '',
+          callback_requested: Boolean(payload.callbackRequested),
           address: payload.address,
           scheduled_date: payload.scheduledDate,
           scheduled_time: payload.scheduledTime,
@@ -337,15 +383,22 @@ export function BookingProvider({ children }) {
           .select('*, reviews(*)')
           .single()
 
-        if (error && error.message?.toLowerCase().includes('image_data_url')) {
+        if (
+          error &&
+          /(image_data_url|voice_note_data_url|callback_requested)/i.test(error.message || '')
+        ) {
           const fallbackPayload = {
             ...bookingRowPayload,
             address: {
               ...(bookingRowPayload.address || {}),
               photoDataUrl: payload.imageDataUrl || '',
+              voiceNoteDataUrl: payload.voiceNoteDataUrl || '',
+              callbackRequested: Boolean(payload.callbackRequested),
             },
           }
           delete fallbackPayload.image_data_url
+          delete fallbackPayload.voice_note_data_url
+          delete fallbackPayload.callback_requested
           const retryRes = await supabase
             .from('bookings')
             .insert(fallbackPayload)
@@ -362,6 +415,15 @@ export function BookingProvider({ children }) {
           ...data,
           image_data_url:
             data?.image_data_url || data?.address?.photoDataUrl || payload.imageDataUrl || '',
+          voice_note_data_url:
+            data?.voice_note_data_url ||
+            data?.address?.voiceNoteDataUrl ||
+            payload.voiceNoteDataUrl ||
+            '',
+          callback_requested:
+            data?.callback_requested ??
+            data?.address?.callbackRequested ??
+            Boolean(payload.callbackRequested),
         })
         setBookings((prev) => [mapped, ...prev.filter((b) => b.bookingId !== mapped.bookingId)])
         return mapped
@@ -380,6 +442,8 @@ export function BookingProvider({ children }) {
         additionalRequirements: payload.additionalRequirements || '',
         imageAttachmentName: payload.imageAttachmentName || '',
         imageDataUrl: payload.imageDataUrl || '',
+        voiceNoteDataUrl: payload.voiceNoteDataUrl || '',
+        callbackRequested: Boolean(payload.callbackRequested),
         address: payload.address,
         scheduledDate: payload.scheduledDate,
         scheduledTime: payload.scheduledTime,

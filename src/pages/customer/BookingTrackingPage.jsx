@@ -13,8 +13,13 @@ import {
   Navigation,
   Phone,
   Image as ImageIcon,
+  MessageCircle,
+  ShieldAlert,
+  PhoneCall,
 } from 'lucide-react'
 import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
+import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
+import { buildSmsAlertUrl, buildWhatsAppAlertUrl } from '../../utils/locationUtils'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
@@ -144,6 +149,15 @@ export function BookingTrackingPage() {
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {booking.problemDescription}
             </p>
+            {booking.callbackRequested && (
+              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-electric-50 px-2.5 py-0.5 text-xs font-bold text-electric-700 dark:bg-electric-500/20 dark:text-electric-300">
+                <PhoneCall className="h-3.5 w-3.5" />
+                Call-Back Requested
+              </span>
+            )}
+            <div className="mt-3">
+              <VoiceNotePlayer src={booking.voiceNoteDataUrl} />
+            </div>
           </div>
           <StatusBadge status={booking.bookingStatus} className="px-3.5 py-1 text-sm" />
         </div>
@@ -322,7 +336,7 @@ export function BookingTrackingPage() {
                       {assignedWorker.profession}
                     </p>
                     <div className="mt-1">
-                      <DemoVerifiedBadge />
+                      <DemoVerifiedBadge worker={assignedWorker} />
                     </div>
                   </div>
                 </div>
@@ -345,13 +359,38 @@ export function BookingTrackingPage() {
                   )}
                 </div>
                 {assignedWorker.mobile && (
-                  <a
-                    href={`tel:${assignedWorker.mobile}`}
-                    className="btn-primary w-full text-xs"
-                  >
-                    <Phone className="h-4 w-4" />
-                    Call {assignedWorker.name.split(' ')[0]} ({assignedWorker.mobile})
-                  </a>
+                  <div className="space-y-2">
+                    <a
+                      href={`tel:${assignedWorker.mobile}`}
+                      className="btn-primary w-full text-xs"
+                    >
+                      <Phone className="h-4 w-4" />
+                      Call {assignedWorker.name.split(' ')[0]} ({assignedWorker.mobile})
+                    </a>
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href={buildWhatsAppAlertUrl(
+                          assignedWorker.mobile,
+                          `Hi ${assignedWorker.name}, regarding my FixlyPM booking ${booking.bookingId} (${booking.serviceName}) at ${booking.address?.area}.`
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp
+                      </a>
+                      <a
+                        href={buildSmsAlertUrl(
+                          assignedWorker.mobile,
+                          `FixlyPM Booking ${booking.bookingId}: ${booking.serviceName} at ${booking.address?.area}.`
+                        )}
+                        className="btn-secondary justify-center px-3 py-2 text-xs"
+                      >
+                        Send SMS
+                      </a>
+                    </div>
+                  </div>
                 )}
                 <Link
                   to={`/customer/workers/${assignedWorker.id}`}
@@ -377,6 +416,20 @@ export function BookingTrackingPage() {
 
           <div className="card-base space-y-3 p-6">
             <h2 className="text-base font-bold text-navy-900 dark:text-white">Booking Actions</h2>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <p className="flex items-center gap-1.5 font-bold">
+                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
+                Household Safety &amp; Trust
+              </p>
+              <p className="mt-1 leading-relaxed">
+                Check the technician&apos;s verified badge before entry and share your 4-digit OTP only
+                after the work is completed. Need emergency help?{' '}
+                <a href="tel:112" className="font-bold underline">
+                  Call Emergency 112
+                </a>
+              </p>
+            </div>
 
             {booking.bookingStatus === 'Completed' && !booking.review && (
               <Link to="/customer/reviews" className="btn-primary w-full text-xs">

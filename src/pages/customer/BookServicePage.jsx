@@ -15,6 +15,8 @@ import {
   Sparkles,
   Navigation,
   KeyRound,
+  PhoneCall,
+  MessageCircle,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
@@ -22,8 +24,14 @@ import { usePreferences } from '../../context/PreferencesContext'
 import { TIME_SLOTS } from '../../utils/constants'
 import { formatDate, getTodayInputDate } from '../../utils/formatters'
 import { compressImageFileToDataUrl } from '../../utils/imageUtils'
+import {
+  buildSmsAlertUrl,
+  buildWhatsAppAlertUrl,
+  getWorkerLocalityScore,
+} from '../../utils/locationUtils'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
-import { WorkerAvatar } from '../../components/common/WorkerAvatar'
+import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
+import { VoiceNoteRecorder } from '../../components/common/VoiceNoteControl'
 
 const STEPS = [
   'Service',
@@ -44,6 +52,7 @@ export function BookServicePage() {
   const preselectedServiceId = searchParams.get('service') || ''
   const preselectedWorkerId = searchParams.get('worker') || ''
   const preselectedArea = searchParams.get('area') || currentUser?.address?.area || ''
+  const callbackModeParam = searchParams.get('mode') === 'callback'
 
   const [step, setStep] = useState(preselectedServiceId ? 2 : 1)
   const [submitting, setSubmitting] = useState(false)
@@ -61,6 +70,8 @@ export function BookServicePage() {
     imageAttachmentName: '',
     imagePreviewUrl: '',
     imageDataUrl: '',
+    voiceNoteDataUrl: '',
+    callbackRequested: callbackModeParam,
     building: currentUser?.address?.building || '',
     street: currentUser?.address?.street || '',
     area: preselectedArea,
@@ -80,10 +91,18 @@ export function BookServicePage() {
   )
 
   const matchingWorkers = useMemo(() => {
-    return workers.filter(
-      (w) => w.serviceId === form.serviceId || (w.serviceIds || []).includes(form.serviceId)
-    )
-  }, [workers, form.serviceId])
+    const areaQuery = form.area || form.city || ''
+    const coords = form.coords || liveCoords || null
+    return workers
+      .filter(
+        (w) => w.serviceId === form.serviceId || (w.serviceIds || []).includes(form.serviceId)
+      )
+      .map((worker) => ({
+        worker,
+        locality: getWorkerLocalityScore(worker, areaQuery, coords),
+      }))
+      .sort((a, b) => b.locality.rankScore - a.locality.rankScore)
+  }, [workers, form.serviceId, form.area, form.city, form.coords, liveCoords])
 
   const selectedWorker = useMemo(
     () => workers.find((w) => w.id === form.requestedWorkerId) || null,
@@ -151,12 +170,16 @@ export function BookServicePage() {
       return false
     }
     if (step === 2) {
-      if (!form.serviceSubType && !form.customServiceType.trim()) {
-        setError('Please select a service type from the list or type your own.')
+      if (!form.serviceSubType && !form.customServiceType.trim() && !form.callbackRequested) {
+        setError('Please select a service type, type your own, or enable Quick Call-Back Request.')
         return false
       }
-      if (form.problemDescription.trim().length < 10) {
-        setError('Please describe the problem in at least 10 characters.')
+      const hasTypedText = form.problemDescription.trim().length >= 10
+      const hasVoiceOrCallback = Boolean(form.voiceNoteDataUrl) || Boolean(form.callbackRequested)
+      if (!hasTypedText && !hasVoiceOrCallback) {
+        setError(
+          'Please describe the problem (min 10 chars), record a Voice Note, or enable Quick Call-Back Request.'
+        )
         return false
       }
     }
@@ -198,16 +221,23 @@ export function BookServicePage() {
     setError('')
     setSubmitting(true)
     try {
+      const descriptionText =
+        form.problemDescription.trim() ||
+        (form.voiceNoteDataUrl
+          ? 'Customer shared a voice note describing the issue.'
+          : 'Customer requested a quick phone call-back to explain the issue.')
       const booking = await createBooking({
         customerId: currentUser.id,
         customerName: currentUser.name,
         customerMobile: currentUser.mobile || '',
         serviceId: form.serviceId,
         serviceName: selectedService?.name,
-        problemDescription: `[${resolvedServiceType}] ${form.problemDescription.trim()}`,
+        problemDescription: `[${resolvedServiceType}] ${descriptionText}`,
         additionalRequirements: form.additionalRequirements.trim(),
         imageAttachmentName: form.imageAttachmentName,
         imageDataUrl: form.imageDataUrl,
+        voiceNoteDataUrl: form.voiceNoteDataUrl,
+        callbackRequested: form.callbackRequested,
         address: {
           building: form.building.trim(),
           street: form.street.trim(),
@@ -408,17 +438,46 @@ export function BookServicePage() {
               />
             </div>
 
+            {/* Easy Voice Note & Quick Call-Back Option */}
+            <div className="space-y-3">
+              <VoiceNoteRecorder
+                value={form.voiceNoteDataUrl}
+                onChange={(audioUrl) => setForm((prev) => ({ ...prev, voiceNoteDataUrl: audioUrl }))}
+              />
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-electric-200 bg-electric-50/60 p-4 dark:border-electric-500/30 dark:bg-electric-500/10">
+                <input
+                  type="checkbox"
+                  checked={form.callbackRequested}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, callbackRequested: e.target.checked }))
+                  }
+                  className="mt-0.5 h-4 w-4 rounded accent-electric-600"
+                />
+                <div>
+                  <span className="flex items-center gap-1.5 text-sm font-bold text-navy-900 dark:text-white">
+                    <PhoneCall className="h-4 w-4 text-electric-600" />
+                    Simple Call-Back Request (Skip Long Typing)
+                  </span>
+                  <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                    Prefer explaining on the phone? Check this and the technician will call you at{' '}
+                    <strong>{currentUser?.mobile || 'your number'}</strong>.
+                  </p>
+                </div>
+              </label>
+            </div>
+
             {/* Category-Specific Inspection Question */}
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                {selectedService?.inspectionPrompt || 'Describe the Issue'} *
+                {selectedService?.inspectionPrompt || 'Describe the Issue'}{' '}
+                {!form.voiceNoteDataUrl && !form.callbackRequested ? '*' : '(Optional)'}
               </label>
               <textarea
-                rows={4}
-                required
+                rows={3}
                 value={form.problemDescription}
                 onChange={(e) => setForm({ ...form, problemDescription: e.target.value })}
-                placeholder={`Explain the ${selectedService?.name || 'service'} problem clearly so the technician brings the right tools...`}
+                placeholder={`Explain the ${selectedService?.name || 'service'} problem clearly (or use Voice Note / Call-Back above)...`}
                 className="input-base"
               />
             </div>
@@ -723,7 +782,7 @@ export function BookServicePage() {
             </button>
 
             <div className="space-y-3">
-              {matchingWorkers.map((worker) => {
+              {matchingWorkers.map(({ worker, locality }) => {
                 const isSelected = form.requestedWorkerId === worker.id
                 return (
                   <button
@@ -744,12 +803,18 @@ export function BookServicePage() {
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="font-bold text-navy-900 dark:text-white">{worker.name}</p>
+                          <DemoVerifiedBadge worker={worker} />
                           <span className="inline-flex items-center gap-0.5 text-xs font-bold text-amber-600">
                             <Star className="h-3.5 w-3.5 fill-current" />
                             {worker.sampleRating}
                           </span>
+                          {locality.label && (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                              {locality.label}
+                            </span>
+                          )}
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
                           {worker.profession} • {worker.experienceYears} yrs exp • {worker.serviceArea}
                         </p>
                         <p className="mt-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -910,6 +975,31 @@ export function BookServicePage() {
                 Track Booking &amp; Call Pro
                 <ArrowRight className="h-4 w-4" />
               </Link>
+              {selectedWorker?.mobile && (
+                <a
+                  href={buildWhatsAppAlertUrl(
+                    selectedWorker.mobile,
+                    `Hi ${selectedWorker.name}, I booked ${createdBooking.serviceName} on FixlyPM (ID: ${createdBooking.bookingId}) at ${createdBooking.address?.area}, ${createdBooking.address?.city}. Please confirm.`
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp Worker Alert
+                </a>
+              )}
+              {selectedWorker?.mobile && (
+                <a
+                  href={buildSmsAlertUrl(
+                    selectedWorker.mobile,
+                    `FixlyPM Booking ${createdBooking.bookingId}: ${createdBooking.serviceName} in ${createdBooking.address?.area}.`
+                  )}
+                  className="btn-secondary text-xs"
+                >
+                  Send SMS Alert
+                </a>
+              )}
               <Link to="/customer/bookings" className="btn-secondary">
                 View My Bookings
               </Link>

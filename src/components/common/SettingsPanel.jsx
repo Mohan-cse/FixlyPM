@@ -1,5 +1,12 @@
-import { Sun, Moon, Languages, MapPin, Navigation, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { useState } from 'react'
+import { Sun, Moon, Languages, MapPin, Navigation, AlertCircle, CheckCircle2, BellRing } from 'lucide-react'
 import { usePreferences } from '../../context/PreferencesContext'
+import {
+  getPushPermissionState,
+  playBookingAlertChime,
+  requestBrowserPushPermission,
+  sendBrowserPushNotification,
+} from '../../utils/alertUtils'
 
 export function SettingsPanel({ extraSection = null }) {
   const {
@@ -15,6 +22,20 @@ export function SettingsPanel({ extraSection = null }) {
     requestCurrentLocation,
     t,
   } = usePreferences()
+  const [pushStatus, setPushStatus] = useState(() => getPushPermissionState())
+
+  const handleEnablePush = async () => {
+    const next = await requestBrowserPushPermission()
+    setPushStatus(next)
+    if (next === 'granted') {
+      playBookingAlertChime()
+      sendBrowserPushNotification({
+        title: 'FixlyPM Mobile Alerts Active',
+        body: 'Instant browser & sound notifications are ready.',
+        tag: 'fixlypm-settings-test',
+      })
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -172,6 +193,33 @@ export function SettingsPanel({ extraSection = null }) {
             {t('detectLocation')}
           </button>
         </div>
+      </div>
+
+      {/* Instant Push & Sound Alerts */}
+      <div className="card-base flex flex-wrap items-center justify-between gap-4 p-6">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <BellRing className="h-5 w-5 text-electric-600" />
+            <h2 className="text-base font-bold text-navy-900 dark:text-white">
+              Instant Mobile &amp; Sound Alerts
+            </h2>
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Receive sound chimes and device notifications as soon as a new booking update arrives.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleEnablePush}
+          className={pushStatus === 'granted' ? 'btn-secondary text-xs' : 'btn-primary text-xs'}
+        >
+          <BellRing className="h-4 w-4" />
+          {pushStatus === 'granted'
+            ? 'Alerts Enabled (Test Sound)'
+            : pushStatus === 'denied'
+              ? 'Blocked in Browser Settings'
+              : 'Enable Mobile Alerts'}
+        </button>
       </div>
 
       {extraSection}

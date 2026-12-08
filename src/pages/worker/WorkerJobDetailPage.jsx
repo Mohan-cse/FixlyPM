@@ -12,8 +12,12 @@ import {
   KeyRound,
   Phone,
   Image as ImageIcon,
+  MessageCircle,
+  PhoneCall,
 } from 'lucide-react'
 import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
+import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
+import { buildSmsAlertUrl, buildWhatsAppAlertUrl } from '../../utils/locationUtils'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
@@ -148,6 +152,15 @@ export function WorkerJobDetailPage() {
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
               {job.problemDescription}
             </p>
+            {job.callbackRequested && (
+              <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                <PhoneCall className="h-3.5 w-3.5" />
+                Call-Back Requested — Customer prefers phone call
+              </span>
+            )}
+            <div className="mt-3">
+              <VoiceNotePlayer src={job.voiceNoteDataUrl} />
+            </div>
             {job.additionalRequirements && (
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
                 <strong>Customer Note:</strong> {job.additionalRequirements}
@@ -198,13 +211,38 @@ export function WorkerJobDetailPage() {
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-400">Customer Contact</p>
               {isAssignedToMe && job.customerMobile ? (
-                <a
-                  href={`tel:${job.customerMobile}`}
-                  className="btn-primary mt-1 px-3 py-1.5 text-xs"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                  Call {job.customerMobile}
-                </a>
+                <div className="mt-1 space-y-1.5">
+                  <a
+                    href={`tel:${job.customerMobile}`}
+                    className="btn-primary px-3 py-1.5 text-xs"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    Call {job.customerMobile}
+                  </a>
+                  <div className="flex flex-wrap gap-1.5">
+                    <a
+                      href={buildWhatsAppAlertUrl(
+                        job.customerMobile,
+                        `Hi ${job.customerName}, I am your FixlyPM ${job.serviceName} technician for booking ${job.bookingId}.`
+                      )}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                    >
+                      <MessageCircle className="h-3 w-3" />
+                      WhatsApp
+                    </a>
+                    <a
+                      href={buildSmsAlertUrl(
+                        job.customerMobile,
+                        `FixlyPM Update for ${job.bookingId}: Your ${job.serviceName} pro is confirmed.`
+                      )}
+                      className="inline-flex items-center rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-navy-800 hover:bg-surface-muted dark:border-navy-700 dark:text-slate-200"
+                    >
+                      SMS
+                    </a>
+                  </div>
+                </div>
               ) : (
                 <p className="text-xs font-semibold text-navy-900 dark:text-white">
                   {isAssignedToMe ? 'Phone not provided' : 'Visible after accepting job'}

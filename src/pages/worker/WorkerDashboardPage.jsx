@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
+import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
@@ -76,7 +77,7 @@ export function WorkerDashboardPage() {
               <span className="rounded-full bg-navy-800 px-3 py-1 text-xs font-semibold text-electric-300">
                 {currentUser?.profession}
               </span>
-              <DemoVerifiedBadge />
+              <DemoVerifiedBadge worker={currentUser} />
             </div>
             <h1 className="mt-3 text-2xl font-extrabold sm:text-3xl">
               Hello, {currentUser?.name}
@@ -266,6 +267,11 @@ export function WorkerDashboardPage() {
                   <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-300">
                     {req.problemDescription}
                   </p>
+                  {req.voiceNoteDataUrl && (
+                    <div className="mt-2">
+                      <VoiceNotePlayer src={req.voiceNoteDataUrl} compact />
+                    </div>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <span>
                       Area: {req.address?.area} • {formatDate(req.scheduledDate)}

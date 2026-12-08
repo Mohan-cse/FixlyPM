@@ -77,6 +77,12 @@ create table if not exists public.worker_profiles (
 alter table public.worker_profiles add column if not exists avatar_bg text not null default 'bg-electric-600';
 alter table public.worker_profiles add column if not exists service_ids text[] not null default '{}';
 alter table public.worker_profiles add column if not exists live_location jsonb;
+alter table public.worker_profiles add column if not exists id_proof_name text not null default '';
+alter table public.worker_profiles add column if not exists id_proof_data_url text not null default '';
+alter table public.worker_profiles add column if not exists trade_cert_name text not null default '';
+alter table public.worker_profiles add column if not exists trade_cert_data_url text not null default '';
+alter table public.worker_profiles add column if not exists verification_notes text not null default '';
+alter table public.worker_profiles add column if not exists whatsapp_alerts_enabled boolean not null default true;
 
 -- 4. BOOKINGS TABLE
 create table if not exists public.bookings (
@@ -110,6 +116,8 @@ create table if not exists public.bookings (
 
 alter table public.bookings add column if not exists image_attachment_name text not null default '';
 alter table public.bookings add column if not exists image_data_url text not null default '';
+alter table public.bookings add column if not exists voice_note_data_url text not null default '';
+alter table public.bookings add column if not exists callback_requested boolean not null default false;
 alter table public.bookings add column if not exists rejected_by_worker_ids uuid[] not null default '{}';
 alter table public.bookings add column if not exists completion_otp text not null default '';
 alter table public.bookings add column if not exists customer_mobile text not null default '';

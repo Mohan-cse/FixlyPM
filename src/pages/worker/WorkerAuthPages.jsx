@@ -10,11 +10,13 @@ import {
   ShieldCheck,
   MapPin,
   CheckSquare,
+  Upload,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { FixlyLogo } from '../../components/common/FixlyLogo'
+import { compressImageFileToDataUrl } from '../../utils/imageUtils'
 
 export function WorkerLoginPage() {
   const { loginWorker, loginAsDemoWorker, isSupabaseConfigured } = useAuth()
@@ -170,10 +172,17 @@ export function WorkerRegisterPage() {
     profession: 'Home Service Professional',
     experienceYears: '2',
     location: '',
+    liveLocation: null,
+    idProofName: '',
+    idProofDataUrl: '',
+    tradeCertName: '',
+    tradeCertDataUrl: '',
+    whatsappAlertsEnabled: true,
     selectedServiceIds: services[0]?.id ? [services[0].id] : ['electrician'],
   })
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [processingDoc, setProcessingDoc] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
@@ -214,7 +223,23 @@ export function WorkerRegisterPage() {
       location:
         readable ||
         (res.coords ? `GPS: ${res.coords.lat}, ${res.coords.lng}` : prev.location),
+      liveLocation: res.coords || prev.liveLocation,
     }))
+  }
+
+  const handleDocUpload = async (fieldPrefix, file) => {
+    if (!file) return
+    setProcessingDoc(true)
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file)
+      setForm((prev) => ({
+        ...prev,
+        [`${fieldPrefix}Name`]: file.name,
+        [`${fieldPrefix}DataUrl`]: dataUrl,
+      }))
+    } finally {
+      setProcessingDoc(false)
+    }
   }
 
   const handleSubmit = async (e) => {
@@ -261,6 +286,12 @@ export function WorkerRegisterPage() {
       profession: form.profession,
       experienceYears: form.experienceYears,
       serviceArea: form.location,
+      idProofName: form.idProofName,
+      idProofDataUrl: form.idProofDataUrl,
+      tradeCertName: form.tradeCertName,
+      tradeCertDataUrl: form.tradeCertDataUrl,
+      whatsappAlertsEnabled: form.whatsappAlertsEnabled,
+      liveLocation: form.liveLocation,
     })
     setSubmitting(false)
 
@@ -466,6 +497,66 @@ export function WorkerRegisterPage() {
               </div>
             </div>
 
+            {/* Identity & Trade Certificate Verification Upload */}
+            <div className="space-y-3 rounded-2xl border border-navy-700 bg-navy-950/70 p-4 sm:col-span-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                <p className="text-sm font-bold text-white">
+                  Identity &amp; Safety Verification (Recommended)
+                </p>
+              </div>
+              <p className="text-xs text-slate-400">
+                Upload a photo of your Government ID (Aadhaar / Driving License / Voter ID) and any
+                trade certificate to receive the Verified Pro trust badge for households.
+              </p>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-navy-600 bg-navy-900 px-3 py-2.5 text-xs text-slate-200 hover:border-electric-400">
+                  <span className="flex items-center gap-2 truncate">
+                    <Upload className="h-4 w-4 shrink-0 text-electric-400" />
+                    <span className="truncate">
+                      {form.idProofName ? `ID: ${form.idProofName}` : 'Upload Govt ID Photo'}
+                    </span>
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleDocUpload('idProof', e.target.files?.[0])}
+                    className="hidden"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-navy-600 bg-navy-900 px-3 py-2.5 text-xs text-slate-200 hover:border-electric-400">
+                  <span className="flex items-center gap-2 truncate">
+                    <Upload className="h-4 w-4 shrink-0 text-electric-400" />
+                    <span className="truncate">
+                      {form.tradeCertName
+                        ? `Cert: ${form.tradeCertName}`
+                        : 'Trade Certificate (Optional)'}
+                    </span>
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleDocUpload('tradeCert', e.target.files?.[0])}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={form.whatsappAlertsEnabled}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, whatsappAlertsEnabled: e.target.checked }))
+                  }
+                  className="h-4 w-4 rounded border-navy-600 accent-electric-500"
+                />
+                Enable instant mobile / WhatsApp job alerts for nearby bookings
+              </label>
+            </div>
+
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-200">Password</label>
               <div className="relative">
@@ -503,8 +594,16 @@ export function WorkerRegisterPage() {
             </div>
 
             <div className="pt-2 sm:col-span-2">
-              <button type="submit" disabled={submitting} className="btn-primary w-full py-3">
-                {submitting ? 'Creating Worker Account...' : 'Create Worker Account'}
+              <button
+                type="submit"
+                disabled={submitting || processingDoc}
+                className="btn-primary w-full py-3"
+              >
+                {submitting
+                  ? 'Creating Worker Account...'
+                  : processingDoc
+                    ? 'Preparing Verification Document...'
+                    : 'Create Worker Account'}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

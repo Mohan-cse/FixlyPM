@@ -318,6 +318,12 @@ export function AuthProvider({ children }) {
       profession,
       experienceYears,
       serviceArea,
+      idProofName = '',
+      idProofDataUrl = '',
+      tradeCertName = '',
+      tradeCertDataUrl = '',
+      whatsappAlertsEnabled = true,
+      liveLocation = null,
     }) => {
       const cleanEmail = email.trim().toLowerCase()
       const cleanMobile = mobile.trim()
@@ -354,6 +360,21 @@ export function AuthProvider({ children }) {
               'Worker account created! Please confirm your email from your inbox before signing in.',
           }
         }
+        if (
+          idProofDataUrl ||
+          tradeCertDataUrl ||
+          liveLocation ||
+          whatsappAlertsEnabled !== undefined
+        ) {
+          await updateWorkerProfile(data.user.id, {
+            idProofName,
+            idProofDataUrl,
+            tradeCertName,
+            tradeCertDataUrl,
+            whatsappAlertsEnabled,
+            liveLocation,
+          })
+        }
         const loaded = await loadSupabaseProfile(data.user)
         return { ok: true, user: loaded?.user }
       }
@@ -378,12 +399,20 @@ export function AuthProvider({ children }) {
         city: serviceArea.trim(),
         description: '',
         skills: [profession.trim(), 'Home Service'],
-        estimatedPrice: 349,
+        estimatedPrice: 0,
         sampleRating: 4.8,
         sampleReviewCount: 0,
         sampleCompletedJobs: 0,
         isOnline: true,
-        demoVerified: true,
+        demoVerified: false,
+        verificationStatus: idProofDataUrl ? 'pending' : 'pending',
+        idProofName,
+        idProofDataUrl,
+        tradeCertName,
+        tradeCertDataUrl,
+        verificationNotes: '',
+        whatsappAlertsEnabled: Boolean(whatsappAlertsEnabled),
+        liveLocation,
         avatarBg: 'bg-electric-600',
         sampleReviews: [],
       }
@@ -392,7 +421,7 @@ export function AuthProvider({ children }) {
       setSession({ userId: newWorker.id, role: 'worker', rememberMe: true, demoSession: true })
       return { ok: true, user: newWorker }
     },
-    [workers, registerWorkerProfile, loadSupabaseProfile]
+    [workers, registerWorkerProfile, updateWorkerProfile, loadSupabaseProfile]
   )
 
   const loginAsDemoCustomer = useCallback(() => {

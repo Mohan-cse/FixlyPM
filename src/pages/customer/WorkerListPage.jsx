@@ -2,10 +2,13 @@ import { useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Search, Star, MapPin, Briefcase, Filter } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
+import { usePreferences } from '../../context/PreferencesContext'
+import { getWorkerLocalityScore } from '../../utils/locationUtils'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
 
 export function WorkerListPage() {
   const { workers, services } = useBooking()
+  const { liveCoords } = usePreferences()
   const [searchParams] = useSearchParams()
 
   const [query, setQuery] = useState('')
@@ -13,7 +16,7 @@ export function WorkerListPage() {
   const [areaFilter, setAreaFilter] = useState(searchParams.get('area') || '')
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
   const [minRating, setMinRating] = useState('0')
-  const [sortBy, setSortBy] = useState('rating-desc')
+  const [sortBy, setSortBy] = useState('local-first')
 
   const filteredWorkers = useMemo(() => {
     return workers
@@ -45,12 +48,21 @@ export function WorkerListPage() {
         }
         return true
       })
+      .map((worker) => ({
+        worker,
+        locality: getWorkerLocalityScore(worker, areaFilter || query, liveCoords),
+      }))
       .sort((a, b) => {
-        if (sortBy === 'rating-desc') return (b.sampleRating || 0) - (a.sampleRating || 0)
-        if (sortBy === 'exp-desc') return (b.experienceYears || 0) - (a.experienceYears || 0)
+        if (sortBy === 'local-first') return b.locality.rankScore - a.locality.rankScore
+        if (sortBy === 'rating-desc') {
+          return (b.worker.sampleRating || 0) - (a.worker.sampleRating || 0)
+        }
+        if (sortBy === 'exp-desc') {
+          return (b.worker.experienceYears || 0) - (a.worker.experienceYears || 0)
+        }
         return 0
       })
-  }, [workers, serviceFilter, areaFilter, availabilityFilter, minRating, query, sortBy])
+  }, [workers, serviceFilter, areaFilter, availabilityFilter, minRating, query, sortBy, liveCoords])
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -126,6 +138,7 @@ export function WorkerListPage() {
             className="input-base"
             aria-label="Sort workers"
           >
+            <option value="local-first">Sort: Nearby &amp; Verified First</option>
             <option value="rating-desc">Sort: Highest Rating</option>
             <option value="exp-desc">Sort: Most Experienced</option>
           </select>
@@ -182,7 +195,7 @@ export function WorkerListPage() {
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filteredWorkers.map((worker) => (
+          {filteredWorkers.map(({ worker, locality }) => (
             <div key={worker.id} className="card-interactive flex flex-col justify-between p-5">
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -209,11 +222,16 @@ export function WorkerListPage() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <DemoVerifiedBadge />
+                  <DemoVerifiedBadge worker={worker} />
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
                     <Star className="h-3 w-3 fill-current" />
                     {worker.sampleRating}
                   </span>
+                  {locality.label && (
+                    <span className="rounded-full bg-electric-50 px-2.5 py-0.5 text-[11px] font-bold text-electric-700 dark:bg-electric-500/20 dark:text-electric-300">
+                      {locality.label}
+                    </span>
+                  )}
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-surface-subtle p-3 text-xs text-slate-600 dark:bg-navy-950 dark:text-slate-300">

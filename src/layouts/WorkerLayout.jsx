@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   Power,
+  BellRing,
 } from 'lucide-react'
 import { FixlyLogo } from '../components/common/FixlyLogo'
 import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitcher'
@@ -20,18 +21,65 @@ import { useBooking } from '../context/BookingContext'
 import { useNotifications } from '../context/NotificationContext'
 import { usePreferences } from '../context/PreferencesContext'
 import { getWorkerPendingRequests, getOtherOpenPendingRequests } from '../utils/bookingFilters'
+import {
+  getPushPermissionState,
+  playBookingAlertChime,
+  requestBrowserPushPermission,
+  sendBrowserPushNotification,
+} from '../utils/alertUtils'
 
 export function WorkerLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [pushState, setPushState] = useState(() => getPushPermissionState())
   const { currentUser, logout } = useAuth()
   const { bookings, toggleWorkerAvailability } = useBooking()
   const { getNotificationsForUser } = useNotifications()
   const { t } = usePreferences()
   const navigate = useNavigate()
+  const seenIdsRef = useRef(new Set())
+  const initializedRef = useRef(false)
 
-  const pendingMatchingCount =
-    getWorkerPendingRequests(bookings, currentUser).length +
-    getOtherOpenPendingRequests(bookings, currentUser).length
+  const matchingPending = useMemo(
+    () => [
+      ...getWorkerPendingRequests(bookings, currentUser),
+      ...getOtherOpenPendingRequests(bookings, currentUser),
+    ],
+    [bookings, currentUser]
+  )
+  const pendingMatchingCount = matchingPending.length
+
+  useEffect(() => {
+    const currentIds = matchingPending.map((b) => b.bookingId)
+    if (!initializedRef.current) {
+      currentIds.forEach((id) => seenIdsRef.current.add(id))
+      if (bookings.length > 0) initializedRef.current = true
+      return
+    }
+    const newlyArrived = matchingPending.filter((b) => !seenIdsRef.current.has(b.bookingId))
+    if (newlyArrived.length > 0) {
+      newlyArrived.forEach((b) => seenIdsRef.current.add(b.bookingId))
+      playBookingAlertChime()
+      const first = newlyArrived[0]
+      sendBrowserPushNotification({
+        title: `New ${first.serviceName} Job (${first.bookingId})`,
+        body: `${first.address?.area || 'Nearby'} • ${first.scheduledTime || 'ASAP'}`,
+        tag: first.bookingId,
+      })
+    }
+  }, [bookings.length, matchingPending])
+
+  const handleEnablePush = async () => {
+    const next = await requestBrowserPushPermission()
+    setPushState(next)
+    if (next === 'granted') {
+      playBookingAlertChime()
+      sendBrowserPushNotification({
+        title: 'FixlyPM Alerts Enabled',
+        body: 'You will hear and see instant alerts when nearby bookings arrive.',
+        tag: 'fixlypm-test',
+      })
+    }
+  }
 
   const unreadCount = currentUser
     ? getNotificationsForUser('worker', currentUser.id).filter((n) => !n.read).length
@@ -195,6 +243,16 @@ export function WorkerLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            {pushState === 'default' && (
+              <button
+                type="button"
+                onClick={handleEnablePush}
+                className="hidden items-center gap-1.5 rounded-full border border-electric-200 bg-electric-50 px-3 py-1.5 text-xs font-bold text-electric-700 hover:bg-electric-100 dark:border-electric-500/30 dark:bg-electric-500/15 dark:text-electric-300 sm:inline-flex"
+              >
+                <BellRing className="h-3.5 w-3.5" />
+                Enable Mobile Alerts
+              </button>
+            )}
             <ThemeLanguageSwitcher />
             <button
               type="button"
