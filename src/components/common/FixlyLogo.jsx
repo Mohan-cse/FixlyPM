@@ -1,10 +1,14 @@
-import { Wrench } from 'lucide-react'
+import { useId } from 'react'
 
 export function FixlyLogo({ size = 'md', darkText = true, showTagline = false }) {
+  const uid = useId()
+  const bgId = `fxlogo-bg-${uid}`
+  const roofId = `fxlogo-roof-${uid}`
+
   const iconSizes = {
-    sm: 'h-8 w-8 rounded-lg',
-    md: 'h-9 w-9 rounded-xl',
-    lg: 'h-11 w-11 rounded-xl',
+    sm: 'h-8 w-8',
+    md: 'h-9 w-9',
+    lg: 'h-11 w-11',
   }
 
   const textSizes = {
@@ -15,26 +19,55 @@ export function FixlyLogo({ size = 'md', darkText = true, showTagline = false })
 
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
-      <div
-        className={`relative flex items-center justify-center bg-navy-900 text-white shadow-sm ${iconSizes[size]}`}
+      <svg
+        viewBox="0 0 64 64"
+        className={`${iconSizes[size]} shrink-0 drop-shadow-sm`}
+        fill="none"
+        aria-hidden="true"
       >
-        <svg
-          viewBox="0 0 24 24"
-          className="h-5 w-5 text-electric-400"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
+        <defs>
+          <linearGradient id={bgId} x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#111D3A" />
+            <stop offset="100%" stopColor="#070D1C" />
+          </linearGradient>
+          <linearGradient id={roofId} x1="12" y1="12" x2="52" y2="30" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#38BDF8" />
+            <stop offset="100%" stopColor="#2563EB" />
+          </linearGradient>
+        </defs>
+        <rect
+          x="2"
+          y="2"
+          width="60"
+          height="60"
+          rx="16"
+          fill={`url(#${bgId})`}
+          stroke="#1E3A8A"
+          strokeWidth="2"
+        />
+        <path
+          d="M12 29L32 13L52 29"
+          stroke={`url(#${roofId})`}
+          strokeWidth="5.2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M3 10.5L12 3l9 7.5" />
-          <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
-        </svg>
-        <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-electric-600 ring-2 ring-white">
-          <Wrench className="h-2.5 w-2.5 text-white" />
-        </span>
-      </div>
+        />
+        <path
+          d="M23 28V49M23 28H39M23 38H34"
+          stroke="#F8FAFC"
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="45.5" cy="45.5" r="9.5" fill="#10B981" stroke="#0B1328" strokeWidth="2.5" />
+        <path
+          d="M41.5 45.6L44.2 48.3L49.8 42.7"
+          stroke="#FFFFFF"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
       <div className="flex flex-col leading-none">
         <span
           className={`font-extrabold tracking-tight ${textSizes[size]} ${
