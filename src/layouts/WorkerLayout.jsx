@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { FixlyLogo } from '../components/common/FixlyLogo'
 import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitcher'
+import { PwaInstallButton } from '../components/common/PwaInstallButton'
 import { useAuth } from '../context/AuthContext'
 import { useBooking } from '../context/BookingContext'
 import { useNotifications } from '../context/NotificationContext'
@@ -243,6 +244,7 @@ export function WorkerLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <PwaInstallButton className="hidden sm:inline-flex" />
             {pushState === 'default' && (
               <button
                 type="button"

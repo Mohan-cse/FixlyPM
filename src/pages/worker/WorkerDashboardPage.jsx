@@ -11,6 +11,7 @@ import {
   ArrowRight,
   MapPin,
   RefreshCw,
+  Siren,
 } from 'lucide-react'
 import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
 import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
@@ -254,9 +255,17 @@ export function WorkerDashboardPage() {
                   className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-500/30 dark:bg-amber-500/10"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-navy-800 dark:text-slate-200">
-                      {req.bookingId}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-navy-800 dark:text-slate-200">
+                        {req.bookingId}
+                      </span>
+                      {req.isEmergency && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-red-700 dark:bg-red-500/20 dark:text-red-300">
+                          <Siren className="h-3 w-3" />
+                          URGENT
+                        </span>
+                      )}
+                    </div>
                     <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
                       Quote on Inspection
                     </span>

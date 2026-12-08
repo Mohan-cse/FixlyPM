@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { FixlyLogo } from '../components/common/FixlyLogo'
 import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitcher'
+import { PwaInstallButton } from '../components/common/PwaInstallButton'
 import { useAuth } from '../context/AuthContext'
 import { useNotifications } from '../context/NotificationContext'
 import { usePreferences } from '../context/PreferencesContext'
@@ -210,6 +211,7 @@ export function CustomerLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <PwaInstallButton className="hidden sm:inline-flex" />
             <ThemeLanguageSwitcher />
             <Link
               to="/customer/notifications"

@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Clock, MapPin, ArrowRight, Plus, KeyRound } from 'lucide-react'
+import { Calendar, Clock, MapPin, ArrowRight, Plus, KeyRound, RotateCcw, Siren } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { StatusBadge } from '../../components/common/StatusBadge'
-import { formatDate, getTodayInputDate } from '../../utils/formatters'
+import { formatCurrency, formatDate, getTodayInputDate } from '../../utils/formatters'
 
 const TABS = [
   { id: 'active', label: 'Active' },
@@ -109,6 +109,12 @@ export function CustomerBookingsPage() {
                       {booking.bookingId}
                     </span>
                     <StatusBadge status={booking.bookingStatus} />
+                    {booking.isEmergency && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-extrabold text-red-700 dark:bg-red-500/20 dark:text-red-300">
+                        <Siren className="h-3 w-3" />
+                        Urgent
+                      </span>
+                    )}
                     {!['Completed', 'Cancelled'].includes(booking.bookingStatus) &&
                       booking.completionOtp && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-electric-50 px-2.5 py-0.5 font-mono text-xs font-bold text-electric-700 dark:bg-electric-500/20 dark:text-electric-300">
@@ -143,16 +149,30 @@ export function CustomerBookingsPage() {
                   <div className="text-left sm:text-right">
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">Pricing</p>
                     <p className="text-xs font-extrabold text-navy-900 dark:text-white">
-                      Inspection Quote
+                      {booking.finalQuoteAmount > 0
+                        ? formatCurrency(booking.finalQuoteAmount)
+                        : 'Inspection Quote'}
                     </p>
                   </div>
-                  <Link
-                    to={`/customer/booking/${booking.bookingId}`}
-                    className="btn-primary px-4 py-2 text-xs"
-                  >
-                    Open Details
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
+                  <div className="flex flex-wrap gap-2">
+                    {booking.workerId &&
+                      ['Completed', 'Cancelled'].includes(booking.bookingStatus) && (
+                        <Link
+                          to={`/customer/book-service?service=${booking.serviceId}&worker=${booking.workerId}`}
+                          className="btn-secondary px-3 py-2 text-xs"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Book Again
+                        </Link>
+                      )}
+                    <Link
+                      to={`/customer/booking/${booking.bookingId}`}
+                      className="btn-primary px-4 py-2 text-xs"
+                    >
+                      Open Details
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

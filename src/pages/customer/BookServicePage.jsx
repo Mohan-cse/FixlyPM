@@ -17,6 +17,7 @@ import {
   KeyRound,
   PhoneCall,
   MessageCircle,
+  Siren,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
@@ -82,6 +83,7 @@ export function BookServicePage() {
     scheduledDate: getTodayInputDate(),
     scheduledTime: TIME_SLOTS[1],
     isAsap: false,
+    isEmergency: false,
     requestedWorkerId: preselectedWorkerId || '',
   })
 
@@ -250,6 +252,7 @@ export function BookServicePage() {
         scheduledDate: form.isAsap ? getTodayInputDate() : form.scheduledDate,
         scheduledTime: form.isAsap ? 'ASAP Priority Slot' : form.scheduledTime,
         isAsap: form.isAsap,
+        isEmergency: form.isEmergency,
         requestedWorkerId: form.requestedWorkerId || null,
       })
 
@@ -680,24 +683,52 @@ export function BookServicePage() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-electric-200 bg-electric-50/50 p-4 dark:border-electric-500/30 dark:bg-electric-500/10">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={form.isAsap}
-                  onChange={(e) => setForm({ ...form, isAsap: e.target.checked })}
-                  className="mt-1 h-4 w-4 rounded border-slate-300 text-electric-600 focus:ring-electric-500"
-                />
-                <div>
-                  <span className="flex items-center gap-1.5 text-sm font-bold text-navy-900 dark:text-white">
-                    <Zap className="h-4 w-4 text-electric-600" />
-                    Request ASAP Priority Service
-                  </span>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Dispatches your request for today&apos;s earliest available slot.
-                  </p>
-                </div>
-              </label>
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-electric-200 bg-electric-50/50 p-4 dark:border-electric-500/30 dark:bg-electric-500/10">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={form.isAsap}
+                    onChange={(e) => setForm({ ...form, isAsap: e.target.checked })}
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-electric-600 focus:ring-electric-500"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1.5 text-sm font-bold text-navy-900 dark:text-white">
+                      <Zap className="h-4 w-4 text-electric-600" />
+                      Request ASAP Priority Service
+                    </span>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      Dispatches your request for today&apos;s earliest available slot.
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              <div className="rounded-2xl border border-red-200 bg-red-50/60 p-4 dark:border-red-500/30 dark:bg-red-500/10">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={form.isEmergency}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        isEmergency: e.target.checked,
+                        isAsap: e.target.checked ? true : form.isAsap,
+                      })
+                    }
+                    className="mt-1 h-4 w-4 rounded border-red-300 text-red-600 focus:ring-red-500"
+                  />
+                  <div>
+                    <span className="flex items-center gap-1.5 text-sm font-bold text-red-700 dark:text-red-300">
+                      <Siren className="h-4 w-4" />
+                      Urgent / Emergency Repair (Pins to Top of Worker Queue)
+                    </span>
+                    <p className="text-xs text-red-700/80 dark:text-red-200/80">
+                      For power failure, sparking switches, burst pipe leaks, or urgent breakdowns.
+                    </p>
+                  </div>
+                </label>
+              </div>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

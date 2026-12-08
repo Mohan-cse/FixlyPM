@@ -118,6 +118,12 @@ alter table public.bookings add column if not exists image_attachment_name text 
 alter table public.bookings add column if not exists image_data_url text not null default '';
 alter table public.bookings add column if not exists voice_note_data_url text not null default '';
 alter table public.bookings add column if not exists callback_requested boolean not null default false;
+alter table public.bookings add column if not exists is_emergency boolean not null default false;
+alter table public.bookings add column if not exists after_work_photo_data_url text not null default '';
+alter table public.bookings add column if not exists final_quote_amount integer not null default 0;
+alter table public.bookings add column if not exists quote_notes text not null default '';
+alter table public.bookings add column if not exists quote_status text not null default 'none';
+alter table public.bookings add column if not exists warranty_days integer not null default 0;
 alter table public.bookings add column if not exists rejected_by_worker_ids uuid[] not null default '{}';
 alter table public.bookings add column if not exists completion_otp text not null default '';
 alter table public.bookings add column if not exists customer_mobile text not null default '';
@@ -584,6 +590,116 @@ begin
 end;
 $$;
 
+create or replace function public.submit_inspection_quote(
+  p_booking_id uuid,
+  p_amount integer,
+  p_notes text default '',
+  p_warranty_days integer default 0
+)
+returns public.bookings
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_booking public.bookings;
+  v_updated public.bookings;
+begin
+  select * into v_booking from public.bookings where id = p_booking_id and worker_id = auth.uid();
+  if v_booking is null then
+    raise exception 'Assigned booking not found.';
+  end if;
+
+  update public.bookings
+  set final_quote_amount = greatest(0, p_amount),
+      quote_notes = coalesce(p_notes, ''),
+      quote_status = 'submitted',
+      warranty_days = greatest(0, p_warranty_days),
+      estimated_service_charge = greatest(0, p_amount),
+      estimated_price = greatest(0, p_amount),
+      status_history = status_history || jsonb_build_object(
+        'status', 'Quote Submitted',
+        'timestamp', now(),
+        'note', format('Inspection quote submitted: Rs %s (%s day warranty).', greatest(0, p_amount), greatest(0, p_warranty_days))
+      )
+  where id = p_booking_id
+  returning * into v_updated;
+
+  insert into public.notifications (recipient_id, recipient_role, title, message, booking_code)
+  values (
+    v_updated.customer_id,
+    'customer',
+    'Inspection Quote Ready',
+    format('Your technician submitted a quote of Rs %s for %s (%s). Please approve on tracking page.', greatest(0, p_amount), v_updated.service_name, v_updated.booking_code),
+    v_updated.booking_code
+  );
+
+  return v_updated;
+end;
+$$;
+
+create or replace function public.respond_to_quote(p_booking_id uuid, p_decision text)
+returns public.bookings
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_booking public.bookings;
+  v_updated public.bookings;
+  v_safe_decision text;
+begin
+  select * into v_booking from public.bookings where id = p_booking_id and customer_id = auth.uid();
+  if v_booking is null then
+    raise exception 'Booking not found.';
+  end if;
+
+  v_safe_decision := case when p_decision = 'approved' then 'approved' else 'declined' end;
+
+  update public.bookings
+  set quote_status = v_safe_decision,
+      status_history = status_history || jsonb_build_object(
+        'status', case when v_safe_decision = 'approved' then 'Quote Approved' else 'Quote Revision Requested' end,
+        'timestamp', now(),
+        'note', format('Customer %s the inspection quote of Rs %s.', v_safe_decision, v_booking.final_quote_amount)
+      )
+  where id = p_booking_id
+  returning * into v_updated;
+
+  if v_updated.worker_id is not null then
+    insert into public.notifications (recipient_id, recipient_role, title, message, booking_code)
+    values (
+      v_updated.worker_id,
+      'worker',
+      case when v_safe_decision = 'approved' then 'Quote Approved by Customer' else 'Quote Revision Requested' end,
+      format('Customer %s your Rs %s quote for %s.', v_safe_decision, v_updated.final_quote_amount, v_updated.booking_code),
+      v_updated.booking_code
+    );
+  end if;
+
+  return v_updated;
+end;
+$$;
+
+create or replace function public.submit_after_work_photo(p_booking_id uuid, p_photo_data_url text)
+returns public.bookings
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_updated public.bookings;
+begin
+  update public.bookings
+  set after_work_photo_data_url = coalesce(p_photo_data_url, '')
+  where id = p_booking_id and worker_id = auth.uid()
+  returning * into v_updated;
+
+  if v_updated is null then
+    raise exception 'Assigned booking not found.';
+  end if;
+
+  return v_updated;
+end;
+$$;
+
 -- Explicit table & function grants for anon / authenticated roles
 grant usage on schema public to anon, authenticated;
 
@@ -599,6 +715,9 @@ grant execute on function public.accept_booking(uuid) to authenticated;
 grant execute on function public.reject_booking(uuid) to authenticated;
 grant execute on function public.advance_booking_status(uuid, text, text) to authenticated;
 grant execute on function public.cancel_booking(uuid, text) to authenticated;
+grant execute on function public.submit_inspection_quote(uuid, integer, text, integer) to authenticated;
+grant execute on function public.respond_to_quote(uuid, text) to authenticated;
+grant execute on function public.submit_after_work_photo(uuid, text) to authenticated;
 
 -- Enable Realtime safely (idempotent)
 do $$

@@ -16,17 +16,26 @@ import {
   MessageCircle,
   ShieldAlert,
   PhoneCall,
+  IndianRupee,
+  Printer,
+  Heart,
+  RotateCcw,
+  ShieldCheck,
 } from 'lucide-react'
 import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
 import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
-import { buildSmsAlertUrl, buildWhatsAppAlertUrl } from '../../utils/locationUtils'
+import {
+  buildSmsAlertUrl,
+  buildWhatsAppAlertUrl,
+  haversineDistanceKm,
+} from '../../utils/locationUtils'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { CANCELLABLE_STATUSES } from '../../utils/constants'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
-import { formatDate, formatDateTime } from '../../utils/formatters'
+import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters'
 
 const TIMELINE_STAGES = [
   'Pending',
@@ -41,11 +50,13 @@ const TIMELINE_STAGES = [
 export function BookingTrackingPage() {
   const { id } = useParams()
   const { currentUser } = useAuth()
-  const { bookings, workers, cancelBooking } = useBooking()
-  const { liveLocationEnabled, liveCoords, t } = usePreferences()
+  const { bookings, workers, cancelBooking, respondToQuote } = useBooking()
+  const { liveLocationEnabled, liveCoords, favoriteWorkerIds, toggleFavoriteWorker, t } =
+    usePreferences()
 
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [photoModal, setPhotoModal] = useState(null)
+  const [showReceipt, setShowReceipt] = useState(false)
   const [feedback, setFeedback] = useState('')
 
   const booking = bookings.find(
@@ -73,6 +84,21 @@ export function BookingTrackingPage() {
   const canCancel = CANCELLABLE_STATUSES.includes(booking.bookingStatus)
   const currentStageIndex = TIMELINE_STAGES.indexOf(booking.bookingStatus)
   const activeCoords = booking.address?.coords || (liveLocationEnabled ? liveCoords : null)
+  const workerDistanceKm = haversineDistanceKm(activeCoords, assignedWorker?.liveLocation)
+  const isFavWorker = assignedWorker ? favoriteWorkerIds.includes(assignedWorker.id) : false
+
+  const handleQuoteDecision = async (decision) => {
+    const res = await respondToQuote(booking.bookingId, currentUser.id, decision)
+    if (res.ok) {
+      setFeedback(
+        decision === 'approved'
+          ? 'Inspection quote approved! The technician has been notified.'
+          : 'Revision requested. Please speak directly with your technician to confirm.'
+      )
+    } else {
+      setFeedback(res.error || 'Could not update quote status.')
+    }
+  }
 
   const handleCancel = async () => {
     const res = await cancelBooking(
@@ -203,53 +229,153 @@ export function BookingTrackingPage() {
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-400">Service Pricing</p>
               <p className="text-sm font-extrabold text-navy-900 dark:text-white">
-                Confirmed on Inspection
+                {booking.finalQuoteAmount > 0
+                  ? formatCurrency(booking.finalQuoteAmount)
+                  : 'Confirmed on Inspection'}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Discuss work &amp; quote directly with your professional
+                {booking.warrantyDays > 0
+                  ? `${booking.warrantyDays}-day service warranty included`
+                  : 'Discuss work & quote directly with your professional'}
               </p>
             </div>
           </div>
         </div>
 
-        {booking.imageDataUrl && (
-          <div className="mt-5 border-t border-slate-100 pt-5 dark:border-navy-800">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Attached Issue Photo
-            </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  setPhotoModal({
-                    src: booking.imageDataUrl,
-                    title: `${booking.serviceName} — ${booking.bookingId}`,
-                    fileName: booking.imageAttachmentName || `${booking.bookingId}.jpg`,
-                  })
-                }
-                className="overflow-hidden rounded-xl border border-slate-200 dark:border-navy-700"
+        {(booking.quoteStatus !== 'none' || booking.finalQuoteAmount > 0) && (
+          <div className="mt-5 rounded-2xl border border-electric-200 bg-electric-50/60 p-4 dark:border-electric-500/30 dark:bg-electric-500/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-sm font-bold text-navy-900 dark:text-white">
+                <IndianRupee className="h-4 w-4 text-emerald-600" />
+                Inspection Quote: {formatCurrency(booking.finalQuoteAmount)}
+                {booking.warrantyDays > 0 && ` • ${booking.warrantyDays}-Day Warranty`}
+              </p>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  booking.quoteStatus === 'approved'
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                    : booking.quoteStatus === 'declined'
+                      ? 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300'
+                      : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
+                }`}
               >
-                <img
-                  src={booking.imageDataUrl}
-                  alt="Attached booking issue"
-                  className="h-24 w-36 object-cover"
-                />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setPhotoModal({
-                    src: booking.imageDataUrl,
-                    title: `${booking.serviceName} — ${booking.bookingId}`,
-                    fileName: booking.imageAttachmentName || `${booking.bookingId}.jpg`,
-                  })
-                }
-                className="btn-secondary px-3.5 py-2 text-xs"
-              >
-                <ImageIcon className="h-3.5 w-3.5" />
-                View Full Photo
-              </button>
+                {booking.quoteStatus === 'approved'
+                  ? 'Approved'
+                  : booking.quoteStatus === 'declined'
+                    ? 'Revision Requested'
+                    : 'Waiting for Your Approval'}
+              </span>
             </div>
+            {booking.quoteNotes && (
+              <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+                <strong>Scope:</strong> {booking.quoteNotes}
+              </p>
+            )}
+            {booking.quoteStatus === 'submitted' && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleQuoteDecision('approved')}
+                  className="btn-primary px-4 py-1.5 text-xs"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Approve Quote
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleQuoteDecision('declined')}
+                  className="btn-secondary px-4 py-1.5 text-xs"
+                >
+                  Request Revision
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(booking.imageDataUrl || booking.afterWorkPhotoDataUrl) && (
+          <div className="mt-5 grid gap-5 border-t border-slate-100 pt-5 dark:border-navy-800 sm:grid-cols-2">
+            {booking.imageDataUrl && (
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Before — Your Problem Photo
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhotoModal({
+                        src: booking.imageDataUrl,
+                        title: `Before Work — ${booking.bookingId}`,
+                        fileName: booking.imageAttachmentName || `${booking.bookingId}-before.jpg`,
+                      })
+                    }
+                    className="overflow-hidden rounded-xl border border-slate-200 dark:border-navy-700"
+                  >
+                    <img
+                      src={booking.imageDataUrl}
+                      alt="Attached booking issue"
+                      className="h-24 w-36 object-cover"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhotoModal({
+                        src: booking.imageDataUrl,
+                        title: `Before Work — ${booking.bookingId}`,
+                        fileName: booking.imageAttachmentName || `${booking.bookingId}-before.jpg`,
+                      })
+                    }
+                    className="btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    View Before Photo
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {booking.afterWorkPhotoDataUrl && (
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  After — Technician Completion Photo
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhotoModal({
+                        src: booking.afterWorkPhotoDataUrl,
+                        title: `Completed Work — ${booking.bookingId}`,
+                        fileName: `${booking.bookingId}-after.jpg`,
+                      })
+                    }
+                    className="overflow-hidden rounded-xl border border-emerald-200 dark:border-emerald-500/30"
+                  >
+                    <img
+                      src={booking.afterWorkPhotoDataUrl}
+                      alt="Completed service proof"
+                      className="h-24 w-36 object-cover"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPhotoModal({
+                        src: booking.afterWorkPhotoDataUrl,
+                        title: `Completed Work — ${booking.bookingId}`,
+                        fileName: `${booking.bookingId}-after.jpg`,
+                      })
+                    }
+                    className="btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                    View After Photo
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -357,6 +483,43 @@ export function BookingTrackingPage() {
                       <strong>Phone:</strong> {assignedWorker.mobile}
                     </p>
                   )}
+                  {assignedWorker.liveLocation && (
+                    <div className="pt-1">
+                      <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+                        {workerDistanceKm !== null
+                          ? `Live ETA: ~${Math.max(5, Math.round(workerDistanceKm * 3.5))} mins (${workerDistanceKm} km away)`
+                          : 'Live GPS shared by technician'}
+                      </p>
+                      <a
+                        href={`https://www.openstreetmap.org/?mlat=${assignedWorker.liveLocation.lat}&mlon=${assignedWorker.liveLocation.lng}#map=15/${assignedWorker.liveLocation.lat}/${assignedWorker.liveLocation.lng}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-electric-600 hover:underline dark:text-electric-400"
+                      >
+                        <Navigation className="h-3 w-3" />
+                        Track Technician Live Location ↗
+                      </a>
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleFavoriteWorker(assignedWorker.id)}
+                    className={`btn-secondary flex-1 text-xs ${
+                      isFavWorker ? 'border-rose-300 text-rose-600 dark:text-rose-400' : ''
+                    }`}
+                  >
+                    <Heart className={`h-3.5 w-3.5 ${isFavWorker ? 'fill-current' : ''}`} />
+                    {isFavWorker ? 'Saved Pro' : 'Save Pro'}
+                  </button>
+                  <Link
+                    to={`/customer/book-service?service=${booking.serviceId}&worker=${assignedWorker.id}`}
+                    className="btn-secondary flex-1 text-xs"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Book Again
+                  </Link>
                 </div>
                 {assignedWorker.mobile && (
                   <div className="space-y-2">
@@ -431,6 +594,17 @@ export function BookingTrackingPage() {
               </p>
             </div>
 
+            {booking.bookingStatus === 'Completed' && (
+              <button
+                type="button"
+                onClick={() => setShowReceipt(true)}
+                className="btn-secondary w-full text-xs"
+              >
+                <Printer className="h-4 w-4 text-electric-600" />
+                View / Print Service Receipt
+              </button>
+            )}
+
             {booking.bookingStatus === 'Completed' && !booking.review && (
               <Link to="/customer/reviews" className="btn-primary w-full text-xs">
                 <Star className="h-4 w-4" />
@@ -491,6 +665,88 @@ export function BookingTrackingPage() {
         </div>
       </div>
       <PhotoViewerModal photo={photoModal} onClose={() => setPhotoModal(null)} />
+
+      {showReceipt && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4"
+          onClick={() => setShowReceipt(false)}
+        >
+          <div
+            className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl dark:border dark:border-navy-700 dark:bg-navy-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4 dark:border-navy-800">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-electric-600">
+                  FixlyPM Digital Service Receipt
+                </p>
+                <h3 className="mt-1 text-xl font-extrabold text-navy-900 dark:text-white">
+                  {booking.bookingId}
+                </h3>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                OTP Verified
+              </span>
+            </div>
+
+            <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+              <div className="flex justify-between">
+                <span>Customer:</span>
+                <strong className="text-navy-900 dark:text-white">{booking.customerName}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Service:</span>
+                <strong className="text-navy-900 dark:text-white">{booking.serviceName}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Technician:</span>
+                <strong className="text-navy-900 dark:text-white">
+                  {assignedWorker?.name || 'FixlyPM Pro'}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Date &amp; Area:</span>
+                <strong className="text-navy-900 dark:text-white">
+                  {formatDate(booking.scheduledDate)} • {booking.address?.area}
+                </strong>
+              </div>
+              <div className="flex justify-between border-t border-slate-100 pt-2 text-sm dark:border-navy-800">
+                <span className="font-semibold">Approved Service Total:</span>
+                <strong className="text-emerald-700 dark:text-emerald-400">
+                  {booking.finalQuoteAmount > 0
+                    ? formatCurrency(booking.finalQuoteAmount)
+                    : 'Confirmed On-Site'}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Service Warranty:</span>
+                <strong className="text-navy-900 dark:text-white">
+                  {booking.warrantyDays > 0 ? `${booking.warrantyDays} Days` : 'Standard Inspection'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="flex gap-2 border-t border-slate-100 pt-4 dark:border-navy-800">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="btn-primary flex-1 text-xs"
+              >
+                <Printer className="h-4 w-4" />
+                Print / Save PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowReceipt(false)}
+                className="btn-secondary flex-1 text-xs"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

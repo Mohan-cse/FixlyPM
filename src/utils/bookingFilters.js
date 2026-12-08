@@ -17,18 +17,24 @@ function isOpenForWorker(booking, workerId) {
   return true
 }
 
+function sortEmergencyFirst(list) {
+  return [...list].sort((a, b) => Number(Boolean(b.isEmergency)) - Number(Boolean(a.isEmergency)))
+}
+
 /**
- * Filters pending unassigned bookings matching the worker's direct requests or services.
+ * Filters pending unassigned bookings matching the worker's direct requests or services,
+ * placing emergency/urgent bookings at the top.
  */
 export function getWorkerPendingRequests(bookings, worker) {
   if (!Array.isArray(bookings) || !worker?.id) return []
   const serviceIds = getWorkerServiceIds(worker)
 
-  return bookings.filter((b) => {
+  const filtered = bookings.filter((b) => {
     if (!isOpenForWorker(b, worker.id)) return false
     if (b.requestedWorkerId === worker.id) return true
     return serviceIds.includes(b.serviceId)
   })
+  return sortEmergencyFirst(filtered)
 }
 
 /**
@@ -39,9 +45,10 @@ export function getOtherOpenPendingRequests(bookings, worker) {
   if (!Array.isArray(bookings) || !worker?.id) return []
   const serviceIds = getWorkerServiceIds(worker)
 
-  return bookings.filter((b) => {
+  const filtered = bookings.filter((b) => {
     if (!isOpenForWorker(b, worker.id)) return false
     if (b.requestedWorkerId === worker.id) return false
     return !serviceIds.includes(b.serviceId)
   })
+  return sortEmergencyFirst(filtered)
 }

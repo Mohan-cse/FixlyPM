@@ -365,6 +365,7 @@ export function BookingProvider({ children }) {
           image_data_url: payload.imageDataUrl || '',
           voice_note_data_url: payload.voiceNoteDataUrl || '',
           callback_requested: Boolean(payload.callbackRequested),
+          is_emergency: Boolean(payload.isEmergency),
           address: payload.address,
           scheduled_date: payload.scheduledDate,
           scheduled_time: payload.scheduledTime,
@@ -385,7 +386,9 @@ export function BookingProvider({ children }) {
 
         if (
           error &&
-          /(image_data_url|voice_note_data_url|callback_requested)/i.test(error.message || '')
+          /(image_data_url|voice_note_data_url|callback_requested|is_emergency)/i.test(
+            error.message || ''
+          )
         ) {
           const fallbackPayload = {
             ...bookingRowPayload,
@@ -394,11 +397,13 @@ export function BookingProvider({ children }) {
               photoDataUrl: payload.imageDataUrl || '',
               voiceNoteDataUrl: payload.voiceNoteDataUrl || '',
               callbackRequested: Boolean(payload.callbackRequested),
+              isEmergency: Boolean(payload.isEmergency),
             },
           }
           delete fallbackPayload.image_data_url
           delete fallbackPayload.voice_note_data_url
           delete fallbackPayload.callback_requested
+          delete fallbackPayload.is_emergency
           const retryRes = await supabase
             .from('bookings')
             .insert(fallbackPayload)
@@ -424,6 +429,8 @@ export function BookingProvider({ children }) {
             data?.callback_requested ??
             data?.address?.callbackRequested ??
             Boolean(payload.callbackRequested),
+          is_emergency:
+            data?.is_emergency ?? data?.address?.isEmergency ?? Boolean(payload.isEmergency),
         })
         setBookings((prev) => [mapped, ...prev.filter((b) => b.bookingId !== mapped.bookingId)])
         return mapped
@@ -442,8 +449,14 @@ export function BookingProvider({ children }) {
         additionalRequirements: payload.additionalRequirements || '',
         imageAttachmentName: payload.imageAttachmentName || '',
         imageDataUrl: payload.imageDataUrl || '',
+        afterWorkPhotoDataUrl: '',
         voiceNoteDataUrl: payload.voiceNoteDataUrl || '',
         callbackRequested: Boolean(payload.callbackRequested),
+        isEmergency: Boolean(payload.isEmergency),
+        finalQuoteAmount: 0,
+        quoteNotes: '',
+        quoteStatus: 'none',
+        warrantyDays: 0,
         address: payload.address,
         scheduledDate: payload.scheduledDate,
         scheduledTime: payload.scheduledTime,
@@ -680,6 +693,136 @@ export function BookingProvider({ children }) {
     [bookings, workers, addNotification]
   )
 
+  const submitInspectionQuote = useCallback(
+    async (bookingId, workerId, { amount, notes = '', warrantyDays = 0 }) => {
+      const existing = bookings.find((b) => b.bookingId === bookingId)
+      if (!existing) return { ok: false, error: 'Booking not found.' }
+      const cleanAmount = Math.max(0, Math.round(Number(amount) || 0))
+      const cleanWarranty = Math.max(0, Math.round(Number(warrantyDays) || 0))
+      const cleanNotes = String(notes || '').trim()
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.rpc('submit_inspection_quote', {
+          p_booking_id: existing.id,
+          p_amount: cleanAmount,
+          p_notes: cleanNotes,
+          p_warranty_days: cleanWarranty,
+        })
+        if (error) return { ok: false, error: error.message }
+        const mapped = mapBookingRow(data)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
+        return { ok: true, booking: mapped }
+      }
+
+      if (existing.workerId !== workerId) {
+        return { ok: false, error: 'You are not assigned to this booking.' }
+      }
+
+      const nowIso = new Date().toISOString()
+      const updated = {
+        ...existing,
+        finalQuoteAmount: cleanAmount,
+        quoteNotes: cleanNotes,
+        quoteStatus: 'submitted',
+        warrantyDays: cleanWarranty,
+        estimatedServiceCharge: cleanAmount,
+        estimatedPrice: cleanAmount,
+        statusHistory: [
+          ...existing.statusHistory,
+          {
+            status: 'Quote Submitted',
+            timestamp: nowIso,
+            note: `Inspection quote submitted: ₹${cleanAmount} (${cleanWarranty} day warranty).`,
+          },
+        ],
+      }
+      setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? updated : b)))
+      addNotification({
+        recipientRole: 'customer',
+        recipientId: updated.customerId,
+        title: 'Inspection Quote Ready',
+        message: `Your pro quoted ₹${cleanAmount} for ${updated.serviceName} (${bookingId}).`,
+        bookingId,
+      })
+      return { ok: true, booking: updated }
+    },
+    [bookings, addNotification]
+  )
+
+  const respondToQuote = useCallback(
+    async (bookingId, customerId, decision) => {
+      const existing = bookings.find((b) => b.bookingId === bookingId)
+      if (!existing) return { ok: false, error: 'Booking not found.' }
+      const safeDecision = decision === 'approved' ? 'approved' : 'declined'
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.rpc('respond_to_quote', {
+          p_booking_id: existing.id,
+          p_decision: safeDecision,
+        })
+        if (error) return { ok: false, error: error.message }
+        const mapped = mapBookingRow(data)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
+        return { ok: true, booking: mapped }
+      }
+
+      if (existing.customerId !== customerId) {
+        return { ok: false, error: 'Only the booking customer can respond.' }
+      }
+      const nowIso = new Date().toISOString()
+      const updated = {
+        ...existing,
+        quoteStatus: safeDecision,
+        statusHistory: [
+          ...existing.statusHistory,
+          {
+            status: safeDecision === 'approved' ? 'Quote Approved' : 'Quote Revision Requested',
+            timestamp: nowIso,
+            note: `Customer ${safeDecision} the quote of ₹${existing.finalQuoteAmount}.`,
+          },
+        ],
+      }
+      setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? updated : b)))
+      if (updated.workerId) {
+        addNotification({
+          recipientRole: 'worker',
+          recipientId: updated.workerId,
+          title: safeDecision === 'approved' ? 'Quote Approved' : 'Quote Revision Requested',
+          message: `Customer ${safeDecision} your ₹${existing.finalQuoteAmount} quote for ${bookingId}.`,
+          bookingId,
+        })
+      }
+      return { ok: true, booking: updated }
+    },
+    [bookings, addNotification]
+  )
+
+  const submitAfterWorkPhoto = useCallback(
+    async (bookingId, workerId, photoDataUrl) => {
+      const existing = bookings.find((b) => b.bookingId === bookingId)
+      if (!existing) return { ok: false, error: 'Booking not found.' }
+
+      if (isSupabaseConfigured && supabase) {
+        const { data, error } = await supabase.rpc('submit_after_work_photo', {
+          p_booking_id: existing.id,
+          p_photo_data_url: photoDataUrl || '',
+        })
+        if (error) return { ok: false, error: error.message }
+        const mapped = mapBookingRow(data)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
+        return { ok: true, booking: mapped }
+      }
+
+      if (existing.workerId !== workerId) {
+        return { ok: false, error: 'You are not assigned to this booking.' }
+      }
+      const updated = { ...existing, afterWorkPhotoDataUrl: photoDataUrl || '' }
+      setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? updated : b)))
+      return { ok: true, booking: updated }
+    },
+    [bookings]
+  )
+
   const cancelBooking = useCallback(
     async (bookingId, customerId, reason = 'Cancelled by customer') => {
       const existing = bookings.find((b) => b.bookingId === bookingId)
@@ -894,6 +1037,9 @@ export function BookingProvider({ children }) {
         acceptBooking,
         rejectBooking,
         advanceBookingStatus,
+        submitInspectionQuote,
+        respondToQuote,
+        submitAfterWorkPhoto,
         cancelBooking,
         submitReview,
         addServiceCategory,

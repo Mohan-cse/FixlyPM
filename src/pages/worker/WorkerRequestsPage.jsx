@@ -12,6 +12,7 @@ import {
   AlertCircle,
   RefreshCw,
   PhoneCall,
+  Siren,
 } from 'lucide-react'
 import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
 import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
@@ -235,6 +236,12 @@ export function WorkerRequestsPage() {
                     {isOtherCategory && (
                       <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-navy-800 dark:text-slate-300">
                         Open Category
+                      </span>
+                    )}
+                    {req.isEmergency && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-extrabold text-red-700 dark:bg-red-500/20 dark:text-red-300">
+                        <Siren className="h-3 w-3" />
+                        URGENT
                       </span>
                     )}
                     {req.callbackRequested && (

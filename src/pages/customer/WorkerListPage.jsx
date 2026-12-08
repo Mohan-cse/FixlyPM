@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Search, Star, MapPin, Briefcase, Filter } from 'lucide-react'
+import { Search, Star, MapPin, Briefcase, Filter, Heart } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { getWorkerLocalityScore } from '../../utils/locationUtils'
@@ -8,19 +8,21 @@ import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerA
 
 export function WorkerListPage() {
   const { workers, services } = useBooking()
-  const { liveCoords } = usePreferences()
+  const { liveCoords, favoriteWorkerIds, toggleFavoriteWorker } = usePreferences()
   const [searchParams] = useSearchParams()
 
   const [query, setQuery] = useState('')
   const [serviceFilter, setServiceFilter] = useState(searchParams.get('service') || 'all')
   const [areaFilter, setAreaFilter] = useState(searchParams.get('area') || '')
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
+  const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [minRating, setMinRating] = useState('0')
   const [sortBy, setSortBy] = useState('local-first')
 
   const filteredWorkers = useMemo(() => {
     return workers
       .filter((w) => {
+        if (favoritesOnly && !favoriteWorkerIds.includes(w.id)) return false
         if (
           serviceFilter !== 'all' &&
           w.serviceId !== serviceFilter &&
@@ -62,7 +64,18 @@ export function WorkerListPage() {
         }
         return 0
       })
-  }, [workers, serviceFilter, areaFilter, availabilityFilter, minRating, query, sortBy, liveCoords])
+  }, [
+    workers,
+    serviceFilter,
+    areaFilter,
+    availabilityFilter,
+    favoritesOnly,
+    favoriteWorkerIds,
+    minRating,
+    query,
+    sortBy,
+    liveCoords,
+  ])
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -145,7 +158,7 @@ export function WorkerListPage() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs dark:border-navy-800">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-slate-600 dark:text-slate-300">
               Minimum Rating:
             </span>
@@ -163,6 +176,18 @@ export function WorkerListPage() {
                 {val === '0' ? 'Any' : `${val}★+`}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setFavoritesOnly((prev) => !prev)}
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                favoritesOnly
+                  ? 'bg-rose-600 text-white'
+                  : 'bg-surface-muted text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300'
+              }`}
+            >
+              <Heart className={`h-3 w-3 ${favoritesOnly ? 'fill-current' : ''}`} />
+              Saved Pros ({favoriteWorkerIds.length})
+            </button>
           </div>
           <span className="font-medium text-slate-500 dark:text-slate-400">
             Showing {filteredWorkers.length} of {workers.length} professionals
@@ -210,15 +235,33 @@ export function WorkerListPage() {
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      worker.isOnline
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                        : 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
-                    }`}
-                  >
-                    {worker.isOnline ? 'Available' : 'Offline'}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleFavoriteWorker(worker.id)}
+                      className={`rounded-lg border p-1.5 transition-colors ${
+                        favoriteWorkerIds.includes(worker.id)
+                          ? 'border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-400'
+                          : 'border-slate-200 text-slate-400 hover:text-rose-500 dark:border-navy-700'
+                      }`}
+                      aria-label="Save worker as favorite"
+                    >
+                      <Heart
+                        className={`h-3.5 w-3.5 ${
+                          favoriteWorkerIds.includes(worker.id) ? 'fill-current' : ''
+                        }`}
+                      />
+                    </button>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        worker.isOnline
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {worker.isOnline ? 'Available' : 'Offline'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">

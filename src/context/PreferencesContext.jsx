@@ -217,6 +217,9 @@ export function PreferencesProvider({ children }) {
     Boolean(readStorage('live_location_enabled', false))
   )
   const [liveCoords, setLiveCoords] = useState(() => readStorage('live_coords', null))
+  const [favoriteWorkerIds, setFavoriteWorkerIds] = useState(() =>
+    readStorage('favorite_workers', [])
+  )
   const [locationError, setLocationError] = useState('')
   const [locating, setLocating] = useState(false)
   const watchIdRef = useRef(null)
@@ -247,6 +250,10 @@ export function PreferencesProvider({ children }) {
   useEffect(() => {
     writeStorage('live_coords', liveCoords)
   }, [liveCoords])
+
+  useEffect(() => {
+    writeStorage('favorite_workers', favoriteWorkerIds)
+  }, [favoriteWorkerIds])
 
   const requestCurrentLocation = useCallback(async () => {
     if (!navigator.geolocation) {
@@ -397,6 +404,13 @@ export function PreferencesProvider({ children }) {
     return { ok: false, error: res.error }
   }, [liveLocationEnabled, requestCurrentLocation])
 
+  const toggleFavoriteWorker = useCallback((workerId) => {
+    if (!workerId) return
+    setFavoriteWorkerIds((prev) =>
+      prev.includes(workerId) ? prev.filter((id) => id !== workerId) : [...prev, workerId]
+    )
+  }, [])
+
   const t = useCallback(
     (key) => {
       return TRANSLATIONS[language]?.[key] || TRANSLATIONS.en[key] || key
@@ -417,6 +431,8 @@ export function PreferencesProvider({ children }) {
         setLiveLocationEnabled,
         toggleLiveLocation,
         liveCoords,
+        favoriteWorkerIds,
+        toggleFavoriteWorker,
         locationError,
         locating,
         requestCurrentLocation,

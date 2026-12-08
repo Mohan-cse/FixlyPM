@@ -1,11 +1,13 @@
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Star, MapPin, Briefcase, CheckCircle2, CalendarPlus } from 'lucide-react'
+import { ArrowLeft, Star, MapPin, Briefcase, CheckCircle2, CalendarPlus, Heart } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
+import { usePreferences } from '../../context/PreferencesContext'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
 
 export function WorkerProfilePage() {
   const { id } = useParams()
   const { workers, services } = useBooking()
+  const { favoriteWorkerIds, toggleFavoriteWorker } = usePreferences()
 
   const worker = workers.find((w) => w.id === id)
   const service = worker ? services.find((s) => s.id === worker.serviceId) : null
@@ -87,6 +89,18 @@ export function WorkerProfilePage() {
               <CalendarPlus className="h-4 w-4" />
               Book this Worker
             </Link>
+            <button
+              type="button"
+              onClick={() => toggleFavoriteWorker(worker.id)}
+              className="btn-secondary mt-2 w-full text-xs"
+            >
+              <Heart
+                className={`h-3.5 w-3.5 ${
+                  favoriteWorkerIds.includes(worker.id) ? 'fill-rose-500 text-rose-500' : ''
+                }`}
+              />
+              {favoriteWorkerIds.includes(worker.id) ? 'Saved in Favorites' : 'Save Pro to Favorites'}
+            </button>
           </div>
         </div>
 

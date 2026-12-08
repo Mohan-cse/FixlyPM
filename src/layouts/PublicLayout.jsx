@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Menu, X, ChevronDown, UserCheck, Briefcase, ArrowRight } from 'lucide-react'
 import { FixlyLogo } from '../components/common/FixlyLogo'
 import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitcher'
+import { PwaInstallButton } from '../components/common/PwaInstallButton'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 
@@ -86,6 +87,7 @@ export function PublicLayout() {
 
           {/* Desktop Action Buttons */}
           <div className="hidden items-center gap-3 lg:flex">
+            <PwaInstallButton />
             <ThemeLanguageSwitcher />
             {isAuthenticated ? (
               <Link to={dashboardPath} className="btn-primary">

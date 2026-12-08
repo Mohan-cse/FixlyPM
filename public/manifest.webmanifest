@@ -1,0 +1,19 @@
+{
+  "name": "FixlyPM — Local Home Services",
+  "short_name": "FixlyPM",
+  "description": "Verified local home service professionals with direct calling, GPS autofill, voice/call-back booking, and OTP job closure.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

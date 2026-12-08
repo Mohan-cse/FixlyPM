@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   RefreshCw,
   PhoneCall,
+  Siren,
 } from 'lucide-react'
 import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
 import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
@@ -167,6 +168,12 @@ export function WorkerJobsPage() {
                       </span>
                     ) : (
                       <StatusBadge status={job.bookingStatus} />
+                    )}
+                    {job.isEmergency && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-extrabold text-red-700 dark:bg-red-500/20 dark:text-red-300">
+                        <Siren className="h-3 w-3" />
+                        URGENT
+                      </span>
                     )}
                     {job.callbackRequested && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
