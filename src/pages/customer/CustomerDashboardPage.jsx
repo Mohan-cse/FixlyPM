@@ -15,6 +15,7 @@ import { useBooking } from '../../context/BookingContext'
 import { useNotifications } from '../../context/NotificationContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { SERVICE_NAMES_TA } from '../../i18n/translations'
+import { getServiceAccentClass } from '../../utils/serviceColors'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
 import { StatusBadge } from '../../components/common/StatusBadge'
 import { WorkerAvatar, DemoVerifiedBadge } from '../../components/common/WorkerAvatar'
@@ -49,8 +50,9 @@ export function CustomerDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       {/* Welcome Banner */}
-      <div className="rounded-3xl bg-navy-900 p-6 text-white shadow-card dark:border dark:border-navy-800 sm:p-8">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-950 via-navy-900 to-electric-950 p-6 text-white shadow-xl dark:border dark:border-navy-800 sm:p-8">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-electric-500/20 blur-3xl" />
+        <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div>
             <div className="inline-flex items-center gap-1.5 rounded-full bg-navy-800 px-3 py-1 text-xs font-semibold text-electric-300">
               <MapPin className="h-3.5 w-3.5" />
@@ -228,7 +230,11 @@ export function CustomerDashboardPage() {
                 to={`/customer/book-service?service=${service.id}`}
                 className="card-interactive flex flex-col items-center p-4 text-center"
               >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-electric-50 text-electric-600 dark:bg-electric-500/20 dark:text-electric-300">
+                <div
+                  className={`flex h-11 w-11 items-center justify-center rounded-xl ${getServiceAccentClass(
+                    service.id
+                  )}`}
+                >
                   <ServiceIcon name={service.iconName} className="h-5 w-5" />
                 </div>
                 <p className="mt-3 text-sm font-bold text-navy-900 dark:text-white">

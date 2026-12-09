@@ -71,8 +71,9 @@ export function WorkerDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-8">
       {/* Worker Header & Availability Control */}
-      <div className="rounded-3xl border border-navy-800 bg-navy-900 p-6 text-white shadow-card sm:p-8">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+      <div className="relative overflow-hidden rounded-3xl border border-navy-800 bg-gradient-to-br from-navy-950 via-navy-900 to-indigo-950 p-6 text-white shadow-xl sm:p-8">
+        <div className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-electric-500/15 blur-3xl" />
+        <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-navy-800 px-3 py-1 text-xs font-semibold text-electric-300">

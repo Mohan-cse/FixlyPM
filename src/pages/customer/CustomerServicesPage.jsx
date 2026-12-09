@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Search, Clock, ArrowRight, CheckCircle2, X, Users } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
+import { getServiceAccentClass } from '../../utils/serviceColors'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
 
 export function CustomerServicesPage() {
@@ -105,7 +106,11 @@ export function CustomerServicesPage() {
               <div key={srv.id} className="card-interactive flex flex-col justify-between p-5">
                 <div>
                   <div className="flex items-start justify-between">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-electric-50 text-electric-600 dark:bg-electric-500/15 dark:text-electric-300">
+                    <div
+                      className={`flex h-12 w-12 items-center justify-center rounded-2xl ${getServiceAccentClass(
+                        srv.id
+                      )}`}
+                    >
                       <ServiceIcon name={srv.iconName} className="h-6 w-6" />
                     </div>
                     <span className="rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-navy-700 dark:bg-navy-800 dark:text-slate-300">

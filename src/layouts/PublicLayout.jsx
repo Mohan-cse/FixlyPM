@@ -38,8 +38,11 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-surface text-navy-900 dark:bg-navy-950 dark:text-slate-100">
       {/* Top Service Bar */}
-      <div className="bg-navy-950 px-4 py-1.5 text-center text-xs text-slate-300 dark:border-b dark:border-navy-800">
-        <span>{t('topBarNotice')}</span>
+      <div className="bg-gradient-to-r from-navy-950 via-navy-900 to-electric-950 px-4 py-2 text-center text-xs font-medium text-slate-200 dark:border-b dark:border-navy-800">
+        <span className="inline-flex items-center justify-center gap-2">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+          {t('topBarNotice')}
+        </span>
       </div>
 
       {/* Main Header */}

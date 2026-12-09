@@ -44,7 +44,7 @@ export function CustomerLoginPage() {
   }
 
   return (
-    <div className="flex min-h-[82vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
+    <div className="hero-surface-bg bg-dot-grid flex min-h-[82vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">
@@ -233,7 +233,7 @@ export function CustomerRegisterPage() {
   }
 
   return (
-    <div className="flex min-h-[85vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
+    <div className="hero-surface-bg bg-dot-grid flex min-h-[85vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">

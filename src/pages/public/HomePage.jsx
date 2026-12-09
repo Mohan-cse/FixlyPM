@@ -20,11 +20,15 @@ import {
   PhoneCall,
   Mic,
   BellRing,
+  Camera,
+  Phone,
+  Navigation,
 } from 'lucide-react'
 import { useBooking } from '../../context/BookingContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { SAMPLE_TESTIMONIALS } from '../../data/mockUsers'
 import { SERVICE_NAMES_TA } from '../../i18n/translations'
+import { getServiceAccentClass } from '../../utils/serviceColors'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
 
 const MotionDiv = motion.div
@@ -131,23 +135,29 @@ export function HomePage() {
   return (
     <div>
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden bg-surface-subtle pb-16 pt-10 dark:bg-navy-950 sm:pb-20 sm:pt-14">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="hero-surface-bg bg-dot-grid relative overflow-hidden bg-surface-subtle pb-16 pt-10 dark:bg-navy-950 sm:pb-24 sm:pt-16">
+        <div className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-electric-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-12 lg:grid-cols-12">
             {/* Left Copy + Search */}
             <MotionDiv
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
+              transition={{ duration: 0.45 }}
               className="lg:col-span-7"
             >
-              <div className="inline-flex items-center gap-2 rounded-full border border-electric-200 bg-electric-50 px-3.5 py-1 text-xs font-semibold text-electric-700 dark:border-electric-500/30 dark:bg-electric-500/15 dark:text-electric-300">
-                <Sparkles className="h-3.5 w-3.5" />
+              <div className="inline-flex items-center gap-2 rounded-full border border-electric-200/80 bg-white/90 px-4 py-1.5 text-xs font-bold text-electric-700 shadow-sm backdrop-blur-sm dark:border-electric-500/30 dark:bg-navy-900/90 dark:text-electric-300">
+                <Sparkles className="h-3.5 w-3.5 text-electric-600" />
                 {t('heroBadge')}
               </div>
 
-              <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-navy-900 dark:text-white sm:text-5xl lg:leading-[1.12]">
-                {t('heroTitle')}
+              <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-navy-900 dark:text-white sm:text-5xl lg:leading-[1.1]">
+                {t('heroTitle')}{' '}
+                <span className="bg-gradient-to-r from-electric-600 via-blue-500 to-cyan-500 bg-clip-text text-transparent">
+                  Nearby &amp; Verified.
+                </span>
               </h1>
 
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
@@ -157,7 +167,7 @@ export function HomePage() {
               {/* Booking Quick Search Bar */}
               <form
                 onSubmit={handleHeroSearch}
-                className="mt-8 rounded-2xl border border-slate-200 bg-white p-3 shadow-card dark:border-navy-800 dark:bg-navy-900 sm:p-4"
+                className="mt-8 rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-xl shadow-navy-900/5 backdrop-blur-md dark:border-navy-700/80 dark:bg-navy-900/95 sm:p-4"
               >
                 <div className="grid gap-3 sm:grid-cols-12">
                   <div className="relative sm:col-span-5">
@@ -257,83 +267,99 @@ export function HomePage() {
               </div>
             </MotionDiv>
 
-            {/* Right Hero Illustration Card */}
+            {/* Right Hero Interactive Live Dispatch Card */}
             <MotionDiv
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.45, delay: 0.1 }}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.1 }}
               className="lg:col-span-5"
             >
-              <div className="relative rounded-3xl border border-slate-200 bg-navy-900 p-6 text-white shadow-card-hover dark:border-navy-700 sm:p-8">
-                <div className="flex items-center justify-between border-b border-navy-700 pb-4">
+              <div className="relative rounded-3xl border border-white/10 bg-gradient-to-br from-navy-950 via-navy-900 to-indigo-950 p-6 text-white shadow-2xl shadow-navy-950/30 sm:p-7">
+                <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-electric-500/20 blur-2xl" />
+
+                <div className="relative flex items-center justify-between border-b border-white/10 pb-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-electric-400">
-                      Instant Dispatch
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-400">
+                      Live Neighborhood Dispatch
                     </p>
-                    <p className="mt-1 text-lg font-bold">{t('brandTagline')}</p>
+                    <p className="mt-1 text-lg font-extrabold">{t('brandTagline')}</p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-300">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                    Active
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-bold text-emerald-300 ring-1 ring-emerald-400/30">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                    Live
                   </span>
                 </div>
 
-                {/* Custom SVG Home & Tools Visual */}
-                <div className="my-6 flex items-center justify-center rounded-2xl bg-navy-800/80 p-6">
-                  <svg
-                    viewBox="0 0 320 180"
-                    className="h-44 w-full max-w-xs"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    aria-label="Home service professionals illustration"
-                  >
-                    <rect x="20" y="150" width="280" height="8" rx="4" fill="#334E68" />
-                    <path
-                      d="M72 86L160 24L248 86V150H72V86Z"
-                      fill="#1E293B"
-                      stroke="#3B82F6"
-                      strokeWidth="3"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M56 94L160 18L264 94"
-                      stroke="#60A5FA"
-                      strokeWidth="5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <rect x="138" y="102" width="44" height="48" rx="6" fill="#2563EB" />
-                    <circle cx="172" cy="126" r="3" fill="#FFFFFF" />
-                    <rect x="92" y="96" width="30" height="26" rx="4" fill="#0F172A" stroke="#60A5FA" strokeWidth="2" />
-                    <rect x="198" y="96" width="30" height="26" rx="4" fill="#0F172A" stroke="#60A5FA" strokeWidth="2" />
-                    <circle cx="258" cy="46" r="24" fill="#2563EB" />
-                    <path
-                      d="M249 46L255 52L268 39"
-                      stroke="#FFFFFF"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                {/* Live Dispatch Flow Showcase */}
+                <div className="relative my-5 space-y-3">
+                  <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-sm">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-cyan-300">1. Issue + Voice &amp; Photo</span>
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-200">
+                        GPS Auto-Filled
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-navy-950/70 px-2.5 py-1 text-[11px]">
+                        <Camera className="h-3.5 w-3.5 text-electric-400" />
+                        Fault Photo
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-navy-950/70 px-2.5 py-1 text-[11px]">
+                        <Mic className="h-3.5 w-3.5 text-emerald-400" />
+                        Voice / Call-Back
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-electric-400/30 bg-electric-600/15 p-3.5 backdrop-blur-sm">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-white">2. ID-Verified Technician</span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300">
+                        <Navigation className="h-3 w-3" />
+                        0.8 km away
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-electric-500 to-indigo-600 text-xs font-extrabold text-white">
+                          FX
+                        </span>
+                        <div>
+                          <p className="text-xs font-bold text-white">Local Pro Dispatched</p>
+                          <p className="text-[11px] text-slate-300">Direct Call • WhatsApp • SMS</p>
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-navy-950">
+                        <Phone className="h-3 w-3" />
+                        Call Pro
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-navy-950/70 px-4 py-3 text-xs">
+                    <div>
+                      <p className="font-bold text-white">3. On-Site Quote &amp; OTP Seal</p>
+                      <p className="text-[11px] text-slate-400">After-work photo + digital receipt</p>
+                    </div>
+                    <span className="rounded-lg bg-electric-500/20 px-2.5 py-1 font-mono text-xs font-extrabold tracking-widest text-electric-300 ring-1 ring-electric-400/30">
+                      OTP ✓
+                    </span>
+                  </div>
                 </div>
 
-                {/* Live Dispatch Highlights */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between rounded-xl bg-navy-800 px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-electric-600 font-bold text-white">
-                        FX
-                      </span>
-                      <div>
-                        <p className="text-sm font-semibold">Verified Local Professionals</p>
-                        <p className="text-xs text-slate-300">Direct Call &amp; Live GPS Support</p>
-                      </div>
-                    </div>
-                    <span className="text-xs font-semibold text-electric-300">On-Site Quote</span>
+                {/* Highlight Pills */}
+                <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-4 text-center text-[11px]">
+                  <div className="rounded-xl bg-white/5 px-2 py-2">
+                    <p className="font-extrabold text-white">0% Fee</p>
+                    <p className="text-slate-400">Direct Quote</p>
                   </div>
-                  <div className="flex items-center justify-between rounded-xl border border-navy-700 bg-navy-950/60 px-4 py-2.5 text-xs text-slate-300">
-                    <span>Live Status: Worker On The Way → OTP Verification</span>
-                    <span className="font-semibold text-emerald-400">Real-Time</span>
+                  <div className="rounded-xl bg-white/5 px-2 py-2">
+                    <p className="font-extrabold text-emerald-300">ID Checked</p>
+                    <p className="text-slate-400">Verified Pros</p>
+                  </div>
+                  <div className="rounded-xl bg-white/5 px-2 py-2">
+                    <p className="font-extrabold text-cyan-300">தமிழ் / EN</p>
+                    <p className="text-slate-400">Bilingual UI</p>
                   </div>
                 </div>
               </div>
@@ -371,7 +397,11 @@ export function HomePage() {
                 <div key={service.id} className="card-interactive flex flex-col justify-between p-5">
                   <div>
                     <div className="flex items-center justify-between">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-electric-50 text-electric-600 dark:bg-electric-500/15 dark:text-electric-300">
+                      <div
+                        className={`flex h-12 w-12 items-center justify-center rounded-2xl ${getServiceAccentClass(
+                          service.id
+                        )}`}
+                      >
                         <ServiceIcon name={service.iconName} className="h-6 w-6" />
                       </div>
                       <span className="rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-navy-700 dark:bg-navy-800 dark:text-slate-300">
@@ -429,12 +459,12 @@ export function HomePage() {
             {HOW_IT_WORKS_STEPS.map((item) => {
               const StepIcon = item.icon
               return (
-                <div key={item.step} className="card-base relative p-6">
+                <div key={item.step} className="card-interactive relative p-6">
                   <div className="flex items-center justify-between">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-white dark:bg-electric-600">
-                      <StepIcon className="h-5 w-5 text-electric-400 dark:text-white" />
+                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-navy-900 to-electric-700 text-white shadow-sm dark:from-electric-600 dark:to-indigo-600">
+                      <StepIcon className="h-5 w-5 text-electric-300 dark:text-white" />
                     </span>
-                    <span className="text-2xl font-extrabold text-slate-200 dark:text-navy-700">
+                    <span className="rounded-lg bg-surface-muted px-2.5 py-1 font-mono text-sm font-extrabold text-electric-700 dark:bg-navy-800 dark:text-electric-300">
                       {item.step}
                     </span>
                   </div>
@@ -490,7 +520,8 @@ export function HomePage() {
       </section>
 
       {/* BECOME A WORKER SECTION */}
-      <section className="bg-navy-900 py-16 text-white sm:py-20">
+      <section className="relative overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-indigo-950 py-16 text-white sm:py-20">
+        <div className="pointer-events-none absolute -right-24 top-0 h-80 w-80 rounded-full bg-electric-500/15 blur-3xl" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-10 lg:grid-cols-12">
             <div className="lg:col-span-7">

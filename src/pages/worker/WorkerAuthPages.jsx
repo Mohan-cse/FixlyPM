@@ -53,7 +53,7 @@ export function WorkerLoginPage() {
   }
 
   return (
-    <div className="flex min-h-[82vh] items-center justify-center bg-navy-950 px-4 py-12 text-white">
+    <div className="hero-surface-bg bg-dot-grid flex min-h-[82vh] items-center justify-center bg-navy-950 px-4 py-12 text-white">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">
@@ -310,7 +310,7 @@ export function WorkerRegisterPage() {
   }
 
   return (
-    <div className="bg-navy-950 px-4 py-12 text-white">
+    <div className="hero-surface-bg bg-dot-grid bg-navy-950 px-4 py-12 text-white">
       <div className="mx-auto max-w-2xl space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">
