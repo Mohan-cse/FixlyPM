@@ -11,6 +11,7 @@ import {
   mapWorkerRow,
   mapCustomerRow,
   mapBookingRow,
+  mapSupportInquiryRow,
 } from '../lib/supabaseMappers'
 
 const BookingContext = createContext(null)
@@ -41,6 +42,10 @@ export function BookingProvider({ children }) {
     const saved = readStorage('bookings', null)
     return Array.isArray(saved) ? saved : INITIAL_BOOKINGS
   })
+  const [supportInquiries, setSupportInquiries] = useState(() => {
+    const saved = readStorage('support_inquiries', null)
+    return Array.isArray(saved) ? saved : []
+  })
   const [bookingsError, setBookingsError] = useState('')
   const [refreshingBookings, setRefreshingBookings] = useState(false)
   const activeUserIdRef = useRef(null)
@@ -60,6 +65,10 @@ export function BookingProvider({ children }) {
   useEffect(() => {
     if (!isSupabaseConfigured) writeStorage('bookings', bookings)
   }, [bookings])
+
+  useEffect(() => {
+    writeStorage('support_inquiries', supportInquiries)
+  }, [supportInquiries])
 
   const fetchSupabaseData = useCallback(async (userId) => {
     if (!isSupabaseConfigured || !supabase) return
@@ -87,12 +96,13 @@ export function BookingProvider({ children }) {
       return
     }
 
-    const [bookingsRes, customersRes] = await Promise.all([
+    const [bookingsRes, customersRes, inquiriesRes] = await Promise.all([
       supabase
         .from('bookings')
         .select('*, reviews(*)')
         .order('created_at', { ascending: false }),
       supabase.from('profiles').select('*').eq('role', 'customer'),
+      supabase.from('support_inquiries').select('*').order('created_at', { ascending: false }),
     ])
 
     if (bookingsRes.error) {
@@ -103,6 +113,9 @@ export function BookingProvider({ children }) {
     }
     if (!customersRes.error && Array.isArray(customersRes.data)) {
       setCustomers(customersRes.data.map(mapCustomerRow))
+    }
+    if (!inquiriesRes.error && Array.isArray(inquiriesRes.data)) {
+      setSupportInquiries(inquiriesRes.data.map(mapSupportInquiryRow))
     }
   }, [])
 
@@ -1010,6 +1023,71 @@ export function BookingProvider({ children }) {
     return newService
   }, [])
 
+  const submitSupportInquiry = useCallback(async (payload) => {
+    const ticketCode = generateDemoId('SUP')
+    const nowIso = new Date().toISOString()
+
+    const localEntry = {
+      id: ticketCode,
+      ticketCode,
+      userId: payload.userId || null,
+      userRole: payload.userRole || 'guest',
+      fullName: String(payload.fullName || '').trim(),
+      email: String(payload.email || '').trim().toLowerCase(),
+      mobile: String(payload.mobile || '').trim(),
+      category: payload.category || 'General Help & Inquiry',
+      bookingCode: String(payload.bookingCode || '').trim(),
+      subject: String(payload.subject || '').trim(),
+      message: String(payload.message || '').trim(),
+      status: 'Open',
+      adminNotes: '',
+      createdAt: nowIso,
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase
+        .from('support_inquiries')
+        .insert({
+          ticket_code: ticketCode,
+          user_id: payload.userId || null,
+          user_role: localEntry.userRole,
+          full_name: localEntry.fullName,
+          email: localEntry.email,
+          mobile: localEntry.mobile,
+          category: localEntry.category,
+          booking_code: localEntry.bookingCode,
+          subject: localEntry.subject,
+          message: localEntry.message,
+          status: 'Open',
+        })
+        .select('*')
+        .single()
+
+      if (!error && data) {
+        const mapped = mapSupportInquiryRow(data)
+        setSupportInquiries((prev) => [mapped, ...prev.filter((i) => i.ticketCode !== ticketCode)])
+        return { ok: true, inquiry: mapped, persistedRemote: true }
+      }
+    }
+
+    setSupportInquiries((prev) => [localEntry, ...prev])
+    return { ok: true, inquiry: localEntry, persistedRemote: false }
+  }, [])
+
+  const updateSupportInquiryStatus = useCallback(async (ticketCode, status, adminNotes = '') => {
+    setSupportInquiries((prev) =>
+      prev.map((item) =>
+        item.ticketCode === ticketCode ? { ...item, status, adminNotes } : item
+      )
+    )
+    if (isSupabaseConfigured && supabase) {
+      await supabase
+        .from('support_inquiries')
+        .update({ status, admin_notes: adminNotes })
+        .eq('ticket_code', ticketCode)
+    }
+  }, [])
+
   const resetDemoData = useCallback(() => {
     if (isSupabaseConfigured) return
     setServices(INITIAL_SERVICES)
@@ -1025,6 +1103,7 @@ export function BookingProvider({ children }) {
         workers,
         customers,
         bookings,
+        supportInquiries,
         bookingsError,
         refreshingBookings,
         refreshBookings,
@@ -1043,6 +1122,8 @@ export function BookingProvider({ children }) {
         cancelBooking,
         submitReview,
         addServiceCategory,
+        submitSupportInquiry,
+        updateSupportInquiryStatus,
         resetDemoData,
       }}
     >

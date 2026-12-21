@@ -179,6 +179,7 @@ export function CustomerRegisterPage() {
     password: '',
     confirmPassword: '',
   })
+  const [acceptedPolicy, setAcceptedPolicy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -206,6 +207,10 @@ export function CustomerRegisterPage() {
     }
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match.')
+      return
+    }
+    if (!acceptedPolicy) {
+      setError('Please accept the FixlyPM Privacy Policy and Terms & Conditions.')
       return
     }
 
@@ -343,6 +348,32 @@ export function CustomerRegisterPage() {
                 className="input-base"
               />
             </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600 dark:border-navy-700 dark:bg-navy-800/40 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={acceptedPolicy}
+                onChange={(e) => setAcceptedPolicy(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-electric-600 focus:ring-electric-500"
+              />
+              <span>
+                I agree to the{' '}
+                <Link
+                  to="/privacy"
+                  className="font-semibold text-electric-600 hover:underline dark:text-electric-400"
+                >
+                  Privacy Policy
+                </Link>{' '}
+                and{' '}
+                <Link
+                  to="/terms"
+                  className="font-semibold text-electric-600 hover:underline dark:text-electric-400"
+                >
+                  Terms & Conditions
+                </Link>{' '}
+                (including address & optional problem media sharing for service bookings).
+              </span>
+            </label>
 
             <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
               {submitting ? 'Creating Account...' : 'Create Customer Account'}

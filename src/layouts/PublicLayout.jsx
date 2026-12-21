@@ -6,6 +6,7 @@ import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitche
 import { PwaInstallButton } from '../components/common/PwaInstallButton'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
+import { SUPPORT_CONFIG } from '../config/supportConfig'
 
 export function PublicLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -303,7 +304,7 @@ export function PublicLayout() {
               <ul className="mt-4 space-y-2.5 text-sm">
                 <li>
                   <Link to="/contact" className="hover:text-white">
-                    Customer Support
+                    Help & Contact Support
                   </Link>
                 </li>
                 <li>
@@ -329,7 +330,15 @@ export function PublicLayout() {
                 Contact Information
               </h3>
               <ul className="mt-4 space-y-2.5 text-sm text-slate-400">
-                <li>Email: support@fixlypm.com</li>
+                <li>
+                  Email:{' '}
+                  <a
+                    href={`mailto:${SUPPORT_CONFIG.email}`}
+                    className="text-slate-200 underline decoration-slate-500 underline-offset-2 hover:text-white"
+                  >
+                    {SUPPORT_CONFIG.email}
+                  </a>
+                </li>
                 <li>Support Hours: 8:00 AM – 9:00 PM IST</li>
                 <li>Service Coverage: Multiple City Zones</li>
               </ul>

@@ -181,6 +181,7 @@ export function WorkerRegisterPage() {
     selectedServiceIds: services[0]?.id ? [services[0].id] : ['electrician'],
   })
   const [showPassword, setShowPassword] = useState(false)
+  const [acceptedPolicy, setAcceptedPolicy] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [processingDoc, setProcessingDoc] = useState(false)
   const [error, setError] = useState('')
@@ -272,6 +273,10 @@ export function WorkerRegisterPage() {
     }
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match.')
+      return
+    }
+    if (!acceptedPolicy) {
+      setError('Please accept the FixlyPM Privacy Policy and Terms & Conditions.')
       return
     }
 
@@ -591,6 +596,34 @@ export function WorkerRegisterPage() {
                 placeholder="Re-enter password"
                 className="w-full rounded-xl border border-navy-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-electric-500 focus:outline-none"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-600 dark:border-navy-700 dark:bg-navy-800/40 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={acceptedPolicy}
+                  onChange={(e) => setAcceptedPolicy(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-electric-600 focus:ring-electric-500"
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link
+                    to="/privacy"
+                    className="font-semibold text-electric-600 hover:underline dark:text-electric-400"
+                  >
+                    Privacy Policy
+                  </Link>{' '}
+                  and{' '}
+                  <Link
+                    to="/terms"
+                    className="font-semibold text-electric-600 hover:underline dark:text-electric-400"
+                  >
+                    Terms & Conditions
+                  </Link>{' '}
+                  (including ID/certificate verification and service location matching).
+                </span>
+              </label>
             </div>
 
             <div className="pt-2 sm:col-span-2">

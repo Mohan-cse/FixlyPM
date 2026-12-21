@@ -143,3 +143,22 @@ export function mapNotificationRow(row) {
     createdAt: row.created_at,
   }
 }
+
+export function mapSupportInquiryRow(row) {
+  return {
+    id: row.id,
+    ticketCode: row.ticket_code,
+    userId: row.user_id || null,
+    userRole: row.user_role || 'guest',
+    fullName: row.full_name,
+    email: row.email,
+    mobile: row.mobile || '',
+    category: row.category || 'General Help & Inquiry',
+    bookingCode: row.booking_code || '',
+    subject: row.subject || '',
+    message: row.message,
+    status: row.status || 'Open',
+    adminNotes: row.admin_notes || '',
+    createdAt: row.created_at,
+  }
+}

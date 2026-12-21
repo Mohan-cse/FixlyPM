@@ -13,6 +13,7 @@ import {
   X,
   Power,
   BellRing,
+  LifeBuoy,
 } from 'lucide-react'
 import { FixlyLogo } from '../components/common/FixlyLogo'
 import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitcher'
@@ -94,6 +95,7 @@ export function WorkerLayout() {
     { to: '/worker/notifications', label: t('notifications'), icon: Bell, badge: unreadCount },
     { to: '/worker/profile', label: t('proProfile'), icon: UserCheck },
     { to: '/worker/settings', label: t('settings'), icon: Settings },
+    { to: '/contact', label: 'Help & Contact', icon: LifeBuoy },
   ]
 
   const handleLogout = async () => {

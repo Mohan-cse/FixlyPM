@@ -700,10 +700,44 @@ begin
 end;
 $$;
 
+-- 7. SUPPORT INQUIRIES TABLE (Help, Contact & Issue Emails)
+create table if not exists public.support_inquiries (
+  id uuid primary key default gen_random_uuid(),
+  ticket_code text unique not null,
+  user_id uuid references public.profiles(id) on delete set null,
+  user_role text not null default 'guest',
+  full_name text not null,
+  email text not null,
+  mobile text not null default '',
+  category text not null default 'General Help & Inquiry',
+  booking_code text not null default '',
+  subject text not null default '',
+  message text not null,
+  status text not null default 'Open' check (status in ('Open', 'In Review', 'Resolved')),
+  admin_notes text not null default '',
+  created_at timestamptz not null default now()
+);
+
+alter table public.support_inquiries enable row level security;
+
+drop policy if exists "Anyone submits support inquiry" on public.support_inquiries;
+create policy "Anyone submits support inquiry" on public.support_inquiries for insert
+  with check (true);
+
+drop policy if exists "Users or admins read support inquiries" on public.support_inquiries;
+create policy "Users or admins read support inquiries" on public.support_inquiries for select
+  using (public.is_admin() or auth.uid() = user_id);
+
+drop policy if exists "Admins update support inquiries" on public.support_inquiries;
+create policy "Admins update support inquiries" on public.support_inquiries for update
+  using (public.is_admin());
+
 -- Explicit table & function grants for anon / authenticated roles
 grant usage on schema public to anon, authenticated;
 
 grant select on public.services, public.worker_profiles, public.reviews, public.profiles to anon, authenticated;
+grant insert on public.support_inquiries to anon, authenticated;
+grant select, update on public.support_inquiries to authenticated;
 grant insert, update, delete on public.services to authenticated;
 grant insert, update on public.profiles, public.worker_profiles to authenticated;
 grant select, insert on public.bookings to authenticated;

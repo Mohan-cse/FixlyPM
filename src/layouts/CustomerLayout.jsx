@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   MapPin,
+  LifeBuoy,
 } from 'lucide-react'
 import { FixlyLogo } from '../components/common/FixlyLogo'
 import { ThemeLanguageSwitcher } from '../components/common/ThemeLanguageSwitcher'
@@ -39,6 +40,7 @@ export function CustomerLayout() {
     { to: '/customer/notifications', label: t('notifications'), icon: Bell },
     { to: '/customer/profile', label: t('profile'), icon: User },
     { to: '/customer/settings', label: t('settings'), icon: Settings },
+    { to: '/contact', label: 'Help & Contact', icon: LifeBuoy },
   ]
 
   const userNotifications = currentUser
