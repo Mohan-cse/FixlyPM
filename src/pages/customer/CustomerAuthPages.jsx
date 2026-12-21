@@ -76,7 +76,8 @@ export function CustomerLoginPage() {
               </label>
               <input
                 id="cust-id"
-                type="text"
+                type="email"
+                autoComplete="email"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
@@ -96,6 +97,7 @@ export function CustomerLoginPage() {
                 <input
                   id="cust-pw"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

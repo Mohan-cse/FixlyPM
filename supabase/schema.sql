@@ -26,6 +26,19 @@ as $$
   );
 $$;
 
+-- Helper: check if current worker is assigned to a customer without requiring anon SELECT on bookings
+create or replace function public.is_assigned_worker_for_customer(p_customer_id uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.bookings b
+    where b.customer_id = p_customer_id and b.worker_id = auth.uid()
+  );
+$$;
+
 -- 2. SERVICES TABLE
 create table if not exists public.services (
   id text primary key,
@@ -329,15 +342,13 @@ create policy "Read profiles" on public.profiles for select
     auth.uid() = id
     or public.is_admin()
     or role = 'worker'
-    or exists (
-      select 1 from public.bookings b
-      where b.customer_id = profiles.id and b.worker_id = auth.uid()
-    )
+    or public.is_assigned_worker_for_customer(id)
   );
 
 drop policy if exists "Update own profile" on public.profiles;
 create policy "Update own profile" on public.profiles for update
-  using (auth.uid() = id or public.is_admin());
+  using (auth.uid() = id or public.is_admin())
+  with check (auth.uid() = id or public.is_admin());
 
 -- Services
 drop policy if exists "Anyone reads services" on public.services;
@@ -353,7 +364,8 @@ create policy "Anyone reads worker profiles" on public.worker_profiles for selec
 
 drop policy if exists "Workers or admins update worker profiles" on public.worker_profiles;
 create policy "Workers or admins update worker profiles" on public.worker_profiles for update
-  using (auth.uid() = id or public.is_admin());
+  using (auth.uid() = id or public.is_admin())
+  with check (auth.uid() = id or public.is_admin());
 
 -- Bookings
 drop policy if exists "Customers create bookings" on public.bookings;
@@ -460,6 +472,10 @@ language plpgsql
 security definer set search_path = public
 as $$
 begin
+  if not exists (select 1 from public.worker_profiles where id = auth.uid()) then
+    raise exception 'Only registered workers can decline bookings.';
+  end if;
+
   update public.bookings
   set
     requested_worker_id = case when requested_worker_id = auth.uid() then null else requested_worker_id end,

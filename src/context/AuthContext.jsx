@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react'
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { readStorage, writeStorage, removeStorage, generateDemoId } from '../utils/storage'
 import { useBooking } from './BookingContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
   const [supabaseProfile, setSupabaseProfile] = useState(null)
   const [supabaseRole, setSupabaseRole] = useState(null)
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
+  const pendingRoleCheckRef = useRef(null)
 
   useEffect(() => {
     if (isSupabaseConfigured) return
@@ -39,11 +40,13 @@ export function AuthProvider({ children }) {
     }
   }, [session])
 
-  const loadSupabaseProfile = useCallback(async (authUser) => {
+  const loadSupabaseProfile = useCallback(async (authUser, { commit = true } = {}) => {
     if (!authUser || !supabase) {
-      setSupabaseProfile(null)
-      setSupabaseRole(null)
-      setAuthLoading(false)
+      if (commit) {
+        setSupabaseProfile(null)
+        setSupabaseRole(null)
+        setAuthLoading(false)
+      }
       return null
     }
 
@@ -54,13 +57,22 @@ export function AuthProvider({ children }) {
       .single()
 
     if (error || !profile) {
-      setSupabaseProfile(null)
-      setSupabaseRole(null)
-      setAuthLoading(false)
+      if (commit) {
+        setSupabaseProfile(null)
+        setSupabaseRole(null)
+        setAuthLoading(false)
+      }
       return null
     }
 
     if (profile.role === 'worker') {
+      const pendingKey = `pending_worker_docs_${(profile.email || authUser.email || '').toLowerCase()}`
+      const pendingDocs = pendingKey ? readStorage(pendingKey, null) : null
+      if (pendingDocs && typeof pendingDocs === 'object') {
+        await updateWorkerProfile(authUser.id, pendingDocs)
+        removeStorage(pendingKey)
+      }
+
       const { data: wrk } = await supabase
         .from('worker_profiles')
         .select('*, profiles(full_name, email, mobile)')
@@ -76,9 +88,11 @@ export function AuthProvider({ children }) {
             profession: 'Service Professional',
             isOnline: true,
           }
-      setSupabaseProfile(mappedWorker)
-      setSupabaseRole('worker')
-      setAuthLoading(false)
+      if (commit) {
+        setSupabaseProfile(mappedWorker)
+        setSupabaseRole('worker')
+        setAuthLoading(false)
+      }
       return { user: mappedWorker, role: 'worker' }
     }
 
@@ -89,27 +103,34 @@ export function AuthProvider({ children }) {
         email: profile.email,
         role: 'admin',
       }
-      setSupabaseProfile(adminObj)
-      setSupabaseRole('admin')
-      setAuthLoading(false)
+      if (commit) {
+        setSupabaseProfile(adminObj)
+        setSupabaseRole('admin')
+        setAuthLoading(false)
+      }
       return { user: adminObj, role: 'admin' }
     }
 
     const mappedCustomer = mapCustomerRow(profile)
-    setSupabaseProfile(mappedCustomer)
-    setSupabaseRole('customer')
-    setAuthLoading(false)
+    if (commit) {
+      setSupabaseProfile(mappedCustomer)
+      setSupabaseRole('customer')
+      setAuthLoading(false)
+    }
     return { user: mappedCustomer, role: 'customer' }
-  }, [])
+  }, [updateWorkerProfile])
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return
 
     supabase.auth.getSession().then(({ data }) => {
-      loadSupabaseProfile(data?.session?.user || null)
+      if (!pendingRoleCheckRef.current) {
+        loadSupabaseProfile(data?.session?.user || null)
+      }
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, supaSession) => {
+      if (pendingRoleCheckRef.current) return
       loadSupabaseProfile(supaSession?.user || null)
     })
 
@@ -159,24 +180,43 @@ export function AuthProvider({ children }) {
             error: 'Please sign in with your registered email address.',
           }
         }
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanId,
-          password,
-        })
-        if (error) return { ok: false, error: error.message }
-
-        const loaded = await loadSupabaseProfile(data.user)
-        if (!loaded) {
-          return { ok: false, error: 'Profile not found. Please contact support.' }
-        }
-        if (loaded.role !== 'customer') {
-          await supabase.auth.signOut()
-          return {
-            ok: false,
-            error: `This account is registered as "${loaded.role}". Please use the ${loaded.role} login page.`,
+        pendingRoleCheckRef.current = 'customer'
+        try {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: cleanId,
+            password,
+          })
+          if (error) {
+            return {
+              ok: false,
+              error:
+                error.message === 'Invalid login credentials'
+                  ? 'Invalid email or password. If you recently signed up, confirm your email inbox first or create a Customer account.'
+                  : error.message,
+            }
           }
+
+          const loaded = await loadSupabaseProfile(data.user, { commit: false })
+          if (!loaded) {
+            await supabase.auth.signOut()
+            return { ok: false, error: 'Profile not found. Please contact support.' }
+          }
+          if (loaded.role !== 'customer') {
+            await supabase.auth.signOut()
+            setSupabaseProfile(null)
+            setSupabaseRole(null)
+            return {
+              ok: false,
+              error: `This email is registered as a "${loaded.role}" account, not a customer. Please use the ${loaded.role} login page.`,
+            }
+          }
+          setSupabaseProfile(loaded.user)
+          setSupabaseRole(loaded.role)
+          setAuthLoading(false)
+          return { ok: true, user: loaded.user }
+        } finally {
+          pendingRoleCheckRef.current = null
         }
-        return { ok: true, user: loaded.user }
       }
 
       const found = customers.find(
@@ -271,24 +311,43 @@ export function AuthProvider({ children }) {
             error: 'Please sign in with your registered email address.',
           }
         }
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: cleanId,
-          password,
-        })
-        if (error) return { ok: false, error: error.message }
-
-        const loaded = await loadSupabaseProfile(data.user)
-        if (!loaded) {
-          return { ok: false, error: 'Worker profile not found.' }
-        }
-        if (loaded.role !== 'worker') {
-          await supabase.auth.signOut()
-          return {
-            ok: false,
-            error: `This account is registered as "${loaded.role}". Please use the ${loaded.role} login page.`,
+        pendingRoleCheckRef.current = 'worker'
+        try {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: cleanId,
+            password,
+          })
+          if (error) {
+            return {
+              ok: false,
+              error:
+                error.message === 'Invalid login credentials'
+                  ? 'Invalid email or password. If you recently signed up, confirm your email inbox first or register as a Worker.'
+                  : error.message,
+            }
           }
+
+          const loaded = await loadSupabaseProfile(data.user, { commit: false })
+          if (!loaded) {
+            await supabase.auth.signOut()
+            return { ok: false, error: 'Worker profile not found.' }
+          }
+          if (loaded.role !== 'worker') {
+            await supabase.auth.signOut()
+            setSupabaseProfile(null)
+            setSupabaseRole(null)
+            return {
+              ok: false,
+              error: `This email is registered as a "${loaded.role}" account, not a worker. Please sign in on the ${loaded.role} login page or register a new Worker account.`,
+            }
+          }
+          setSupabaseProfile(loaded.user)
+          setSupabaseRole(loaded.role)
+          setAuthLoading(false)
+          return { ok: true, user: loaded.user }
+        } finally {
+          pendingRoleCheckRef.current = null
         }
-        return { ok: true, user: loaded.user }
       }
 
       const found = workers.find(
@@ -353,6 +412,21 @@ export function AuthProvider({ children }) {
         })
         if (error) return { ok: false, error: error.message }
         if (!data.session) {
+          if (
+            idProofDataUrl ||
+            tradeCertDataUrl ||
+            liveLocation ||
+            whatsappAlertsEnabled !== undefined
+          ) {
+            writeStorage(`pending_worker_docs_${cleanEmail}`, {
+              idProofName,
+              idProofDataUrl,
+              tradeCertName,
+              tradeCertDataUrl,
+              whatsappAlertsEnabled,
+              liveLocation,
+            })
+          }
           return {
             ok: true,
             requiresEmailConfirm: true,
@@ -446,17 +520,27 @@ export function AuthProvider({ children }) {
   const loginAdminDemo = useCallback(
     async ({ email, passcode }) => {
       if (isSupabaseConfigured && supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: email.trim().toLowerCase(),
-          password: passcode,
-        })
-        if (error) return { ok: false, error: error.message }
-        const loaded = await loadSupabaseProfile(data.user)
-        if (!loaded || loaded.role !== 'admin') {
-          await supabase.auth.signOut()
-          return { ok: false, error: 'This account does not have admin privileges.' }
+        pendingRoleCheckRef.current = 'admin'
+        try {
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: email.trim().toLowerCase(),
+            password: passcode,
+          })
+          if (error) return { ok: false, error: error.message }
+          const loaded = await loadSupabaseProfile(data.user, { commit: false })
+          if (!loaded || loaded.role !== 'admin') {
+            await supabase.auth.signOut()
+            setSupabaseProfile(null)
+            setSupabaseRole(null)
+            return { ok: false, error: 'This account does not have admin privileges.' }
+          }
+          setSupabaseProfile(loaded.user)
+          setSupabaseRole(loaded.role)
+          setAuthLoading(false)
+          return { ok: true, user: loaded.user }
+        } finally {
+          pendingRoleCheckRef.current = null
         }
-        return { ok: true, user: loaded.user }
       }
 
       if (email.trim().toLowerCase() !== 'admin@fixlypm.com' || passcode !== 'fixly-admin') {

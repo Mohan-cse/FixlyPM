@@ -77,6 +77,7 @@ export function AdminLoginPage() {
               </label>
               <input
                 type="email"
+                autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -90,6 +91,7 @@ export function AdminLoginPage() {
               </label>
               <input
                 type="password"
+                autoComplete="current-password"
                 required
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}

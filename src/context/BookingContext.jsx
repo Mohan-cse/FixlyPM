@@ -49,6 +49,7 @@ export function BookingProvider({ children }) {
   const [bookingsError, setBookingsError] = useState('')
   const [refreshingBookings, setRefreshingBookings] = useState(false)
   const activeUserIdRef = useRef(null)
+  const supportTableMissingRef = useRef(false)
 
   useEffect(() => {
     if (!isSupabaseConfigured) writeStorage('services', services)
@@ -74,11 +75,17 @@ export function BookingProvider({ children }) {
     if (!isSupabaseConfigured || !supabase) return
     activeUserIdRef.current = userId || null
 
-    const [servicesRes, workersRes, reviewsRes] = await Promise.all([
+    const [servicesRes, initialWorkersRes, reviewsRes] = await Promise.all([
       supabase.from('services').select('*').order('name'),
       supabase.from('worker_profiles').select('*, profiles(full_name, email, mobile)'),
       supabase.from('reviews').select('*').order('created_at', { ascending: false }),
     ])
+
+    let workersRes = initialWorkersRes
+    if (workersRes.error) {
+      // Fallback when anon/public policy cannot join profiles before latest schema.sql is executed
+      workersRes = await supabase.from('worker_profiles').select('*')
+    }
 
     if (!servicesRes.error && Array.isArray(servicesRes.data) && servicesRes.data.length > 0) {
       setServices(servicesRes.data.map(mapServiceRow))
@@ -102,7 +109,9 @@ export function BookingProvider({ children }) {
         .select('*, reviews(*)')
         .order('created_at', { ascending: false }),
       supabase.from('profiles').select('*').eq('role', 'customer'),
-      supabase.from('support_inquiries').select('*').order('created_at', { ascending: false }),
+      supportTableMissingRef.current
+        ? Promise.resolve({ data: null, error: null })
+        : supabase.from('support_inquiries').select('*').order('created_at', { ascending: false }),
     ])
 
     if (bookingsRes.error) {
@@ -114,7 +123,13 @@ export function BookingProvider({ children }) {
     if (!customersRes.error && Array.isArray(customersRes.data)) {
       setCustomers(customersRes.data.map(mapCustomerRow))
     }
-    if (!inquiriesRes.error && Array.isArray(inquiriesRes.data)) {
+    if (inquiriesRes?.error) {
+      const code = inquiriesRes.error.code || ''
+      const msg = (inquiriesRes.error.message || '').toLowerCase()
+      if (code === 'PGRST205' || code === '42P01' || msg.includes('support_inquiries')) {
+        supportTableMissingRef.current = true
+      }
+    } else if (Array.isArray(inquiriesRes?.data)) {
       setSupportInquiries(inquiriesRes.data.map(mapSupportInquiryRow))
     }
   }, [])

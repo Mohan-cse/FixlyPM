@@ -84,7 +84,8 @@ export function WorkerLoginPage() {
               </label>
               <input
                 id="wrk-id"
-                type="text"
+                type="email"
+                autoComplete="email"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
@@ -101,6 +102,7 @@ export function WorkerLoginPage() {
                 <input
                   id="wrk-pw"
                   type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
