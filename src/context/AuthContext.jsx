@@ -29,6 +29,7 @@ export function AuthProvider({ children }) {
   const [supabaseProfile, setSupabaseProfile] = useState(null)
   const [supabaseRole, setSupabaseRole] = useState(null)
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
+  const [hasAuthSession, setHasAuthSession] = useState(false)
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(() => {
     if (typeof window === 'undefined') return false
     return (
@@ -131,12 +132,14 @@ export function AuthProvider({ children }) {
     if (!isSupabaseConfigured || !supabase) return
 
     supabase.auth.getSession().then(({ data }) => {
+      setHasAuthSession(Boolean(data?.session))
       if (!pendingRoleCheckRef.current) {
         loadSupabaseProfile(data?.session?.user || null)
       }
     })
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, supaSession) => {
+      setHasAuthSession(Boolean(supaSession))
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true)
       }
@@ -758,6 +761,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     setIsPasswordRecovery(false)
+    setHasAuthSession(false)
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut()
       setSupabaseProfile(null)
@@ -772,6 +776,7 @@ export function AuthProvider({ children }) {
         currentUser,
         userRole,
         authLoading,
+        hasAuthSession,
         isPasswordRecovery,
         isSupabaseConfigured,
         isAuthenticated: Boolean(currentUser),

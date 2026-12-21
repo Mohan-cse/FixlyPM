@@ -537,6 +537,8 @@ export function CustomerRegisterPage() {
 export function ResetPasswordPage() {
   const {
     isAuthenticated,
+    hasAuthSession,
+    isPasswordRecovery,
     userRole,
     authLoading,
     updateUserPassword,
@@ -551,9 +553,12 @@ export function ResetPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [pastedUrl, setPastedUrl] = useState('')
   const [resendEmail, setResendEmail] = useState('')
+  const [showManualRecovery, setShowManualRecovery] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  const canResetNow = isAuthenticated || hasAuthSession || isPasswordRecovery
 
   const handleActivateUrl = async (e) => {
     e.preventDefault()
@@ -611,16 +616,18 @@ export function ResetPasswordPage() {
 
   return (
     <div className="hero-surface-bg bg-dot-grid flex min-h-[80vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
-      <div className="w-full max-w-lg space-y-6">
+      <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">
             <FixlyLogo size="lg" darkText={theme !== 'dark'} />
           </Link>
           <h1 className="mt-4 text-2xl font-extrabold text-navy-900 dark:text-white">
-            Set a New Password
+            {canResetNow ? 'Set a New Password' : 'Reset Your Password'}
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Enter your new FixlyPM password below after opening your email recovery link.
+            {canResetNow
+              ? 'Enter your new FixlyPM password below.'
+              : 'Enter your registered email address to receive a password reset link.'}
           </p>
         </div>
 
@@ -642,10 +649,10 @@ export function ResetPasswordPage() {
             <p className="text-center text-xs font-medium text-slate-500">
               Checking password recovery session...
             </p>
-          ) : isAuthenticated ? (
+          ) : canResetNow ? (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-                Recovery session active! Enter your new password below.
+                Recovery verified! Enter your new password below.
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
@@ -683,57 +690,59 @@ export function ResetPasswordPage() {
               </button>
             </form>
           ) : (
-            <div className="space-y-5">
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                <p className="font-bold">
-                  Saw &ldquo;This site can&rsquo;t be reached&rdquo; on localhost after clicking the
-                  email?
-                </p>
-                <p className="mt-1 leading-relaxed">
-                  That happens when Supabase&apos;s <strong>Site URL</strong> is still set to{' '}
-                  <code>http://localhost:3000</code>. Copy the full URL from that browser&apos;s
-                  address bar and paste it below to unlock password reset immediately:
-                </p>
-              </div>
-
-              <form onSubmit={handleActivateUrl} className="space-y-3">
-                <label className="block text-xs font-semibold text-navy-800 dark:text-slate-200">
-                  Paste Browser Recovery URL (`localhost:3000/#access_token=...`)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={pastedUrl}
-                  onChange={(e) => setPastedUrl(e.target.value)}
-                  placeholder="http://localhost:3000/#access_token=..."
-                  className="input-base text-xs"
-                />
-                <button type="submit" disabled={submitting} className="btn-primary w-full py-2 text-xs">
-                  <KeyRound className="h-3.5 w-3.5" />
-                  {submitting ? 'Verifying Link...' : 'Activate Recovery Link'}
+            <div className="space-y-4">
+              <form onSubmit={handleResendReset} className="space-y-3">
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                    Registered Email Address
+                  </label>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={resendEmail}
+                    onChange={(e) => setResendEmail(e.target.value)}
+                    placeholder="you@gmail.com"
+                    className="input-base"
+                  />
+                </div>
+                <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5 text-sm">
+                  <Mail className="h-4 w-4" />
+                  {submitting ? 'Sending Link...' : 'Send Password Reset Link'}
                 </button>
               </form>
 
-              <div className="border-t border-slate-200 pt-4 dark:border-navy-800">
-                <form onSubmit={handleResendReset} className="space-y-2.5">
-                  <label className="block text-xs font-semibold text-navy-800 dark:text-slate-200">
-                    Or send another reset email
-                  </label>
-                  <div className="flex gap-2">
+              <div className="border-t border-slate-100 pt-3 dark:border-navy-800">
+                <button
+                  type="button"
+                  onClick={() => setShowManualRecovery((prev) => !prev)}
+                  className="text-xs font-semibold text-slate-500 hover:text-electric-600 dark:text-slate-400 dark:hover:text-electric-400"
+                >
+                  {showManualRecovery
+                    ? 'Hide manual recovery link option'
+                    : 'Already clicked email link and it did not open automatically?'}
+                </button>
+
+                {showManualRecovery && (
+                  <form onSubmit={handleActivateUrl} className="mt-3 space-y-2.5">
                     <input
-                      type="email"
+                      type="text"
                       required
-                      value={resendEmail}
-                      onChange={(e) => setResendEmail(e.target.value)}
-                      placeholder="you@gmail.com"
+                      value={pastedUrl}
+                      onChange={(e) => setPastedUrl(e.target.value)}
+                      placeholder="Paste recovery URL from browser address bar"
                       className="input-base text-xs"
                     />
-                    <button type="submit" disabled={submitting} className="btn-secondary shrink-0 text-xs">
-                      <Mail className="h-3.5 w-3.5" />
-                      Send
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="btn-secondary w-full py-2 text-xs"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      {submitting ? 'Verifying...' : 'Activate Recovery Link'}
                     </button>
-                  </div>
-                </form>
+                  </form>
+                )}
               </div>
             </div>
           )}
