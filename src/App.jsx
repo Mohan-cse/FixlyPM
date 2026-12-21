@@ -1,8 +1,8 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { PreferencesProvider } from './context/PreferencesContext'
 import { NotificationProvider } from './context/NotificationContext'
 import { BookingProvider } from './context/BookingContext'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import { ProtectedRoute, GuestOnlyRoute } from './components/common/ProtectedRoute'
 
 import { PublicLayout } from './layouts/PublicLayout'
@@ -43,6 +43,15 @@ import {
 
 import { AdminLoginPage, AdminDashboardPage } from './pages/admin/AdminPages'
 
+function PasswordRecoveryRedirect() {
+  const { isPasswordRecovery } = useAuth()
+  const location = useLocation()
+  if (isPasswordRecovery && location.pathname !== '/reset-password') {
+    return <Navigate to="/reset-password" replace />
+  }
+  return null
+}
+
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -50,6 +59,7 @@ export default function App() {
         <NotificationProvider>
           <BookingProvider>
             <AuthProvider>
+              <PasswordRecoveryRedirect />
               <Routes>
               {/* Public Website Routes */}
               <Route element={<PublicLayout />}>

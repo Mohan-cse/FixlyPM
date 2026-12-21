@@ -29,6 +29,13 @@ export function AuthProvider({ children }) {
   const [supabaseProfile, setSupabaseProfile] = useState(null)
   const [supabaseRole, setSupabaseRole] = useState(null)
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured)
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(() => {
+    if (typeof window === 'undefined') return false
+    return (
+      window.location.hash.includes('type=recovery') ||
+      window.location.search.includes('type=recovery')
+    )
+  })
   const pendingRoleCheckRef = useRef(null)
 
   useEffect(() => {
@@ -129,7 +136,10 @@ export function AuthProvider({ children }) {
       }
     })
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, supaSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, supaSession) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true)
+      }
       if (pendingRoleCheckRef.current) return
       loadSupabaseProfile(supaSession?.user || null)
     })
@@ -654,6 +664,74 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  const recoverSessionFromUrl = useCallback(
+    async (rawInput) => {
+      if (!isSupabaseConfigured || !supabase) {
+        return { ok: false, error: 'Live Supabase configuration is required.' }
+      }
+      const raw = (rawInput || '').trim()
+      if (!raw) {
+        return { ok: false, error: 'Paste the full URL from your browser address bar.' }
+      }
+
+      try {
+        const normalized = raw.startsWith('http') ? raw : `https://fixlypm.local/${raw.replace(/^[/#?]+/, '')}`
+        const parsed = new URL(normalized)
+        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''))
+        const queryParams = parsed.searchParams
+
+        const errorDesc = hashParams.get('error_description') || queryParams.get('error_description')
+        if (errorDesc) {
+          return { ok: false, error: decodeURIComponent(errorDesc.replace(/\+/g, ' ')) }
+        }
+
+        const accessToken = hashParams.get('access_token') || queryParams.get('access_token')
+        const refreshToken = hashParams.get('refresh_token') || queryParams.get('refresh_token')
+        const code = queryParams.get('code')
+        const tokenHash = hashParams.get('token_hash') || queryParams.get('token_hash')
+
+        if (accessToken && refreshToken) {
+          const { data, error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          })
+          if (error) return { ok: false, error: error.message }
+          setIsPasswordRecovery(true)
+          await loadSupabaseProfile(data?.session?.user || data?.user || null)
+          return { ok: true, message: 'Recovery link verified! Enter your new password below.' }
+        }
+
+        if (code) {
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code)
+          if (error) return { ok: false, error: error.message }
+          setIsPasswordRecovery(true)
+          await loadSupabaseProfile(data?.session?.user || data?.user || null)
+          return { ok: true, message: 'Recovery link verified! Enter your new password below.' }
+        }
+
+        if (tokenHash) {
+          const { data, error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: 'recovery',
+          })
+          if (error) return { ok: false, error: error.message }
+          setIsPasswordRecovery(true)
+          await loadSupabaseProfile(data?.session?.user || data?.user || null)
+          return { ok: true, message: 'Recovery link verified! Enter your new password below.' }
+        }
+
+        return {
+          ok: false,
+          error:
+            'No recovery token found in that URL. Copy the entire URL from your browser address bar after clicking the reset email link.',
+        }
+      } catch {
+        return { ok: false, error: 'Could not read that URL. Paste the complete link from your browser address bar.' }
+      }
+    },
+    [loadSupabaseProfile]
+  )
+
   const updateUserPassword = useCallback(async (newPassword) => {
     if (!newPassword || newPassword.length < 6) {
       return { ok: false, error: 'Password must be at least 6 characters long.' }
@@ -661,12 +739,25 @@ export function AuthProvider({ children }) {
     if (!isSupabaseConfigured || !supabase) {
       return { ok: false, error: 'Password update requires live Supabase configuration.' }
     }
+    const { data: sessionData } = await supabase.auth.getSession()
+    if (!sessionData?.session) {
+      return {
+        ok: false,
+        error:
+          'Auth session missing! Open your reset email link first, or paste the localhost redirect URL below to activate recovery.',
+      }
+    }
     const { error } = await supabase.auth.updateUser({ password: newPassword })
     if (error) return { ok: false, error: error.message }
-    return { ok: true, message: 'Password updated successfully! You can now sign in with your new password.' }
+    setIsPasswordRecovery(false)
+    return {
+      ok: true,
+      message: 'Password updated successfully! Redirecting you to sign in...',
+    }
   }, [])
 
   const logout = useCallback(async () => {
+    setIsPasswordRecovery(false)
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut()
       setSupabaseProfile(null)
@@ -681,6 +772,7 @@ export function AuthProvider({ children }) {
         currentUser,
         userRole,
         authLoading,
+        isPasswordRecovery,
         isSupabaseConfigured,
         isAuthenticated: Boolean(currentUser),
         loginCustomer,
@@ -693,6 +785,7 @@ export function AuthProvider({ children }) {
         updateCurrentProfile,
         requestPasswordReset,
         resendConfirmationEmail,
+        recoverSessionFromUrl,
         updateUserPassword,
         logout,
       }}

@@ -535,14 +535,54 @@ export function CustomerRegisterPage() {
 }
 
 export function ResetPasswordPage() {
-  const { updateUserPassword } = useAuth()
+  const {
+    isAuthenticated,
+    userRole,
+    authLoading,
+    updateUserPassword,
+    recoverSessionFromUrl,
+    requestPasswordReset,
+    logout,
+  } = useAuth()
   const { theme } = usePreferences()
   const navigate = useNavigate()
+
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [pastedUrl, setPastedUrl] = useState('')
+  const [resendEmail, setResendEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+
+  const handleActivateUrl = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSuccess('')
+    setSubmitting(true)
+    const res = await recoverSessionFromUrl(pastedUrl)
+    setSubmitting(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setSuccess(res.message)
+    setPastedUrl('')
+  }
+
+  const handleResendReset = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSuccess('')
+    setSubmitting(true)
+    const res = await requestPasswordReset(resendEmail)
+    setSubmitting(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setSuccess(res.message)
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -563,13 +603,15 @@ export function ResetPasswordPage() {
       setError(res.error)
       return
     }
+    const targetLogin = userRole === 'worker' ? '/worker/login' : '/customer/login'
+    await logout()
     setSuccess(res.message)
-    setTimeout(() => navigate('/customer/login', { replace: true }), 1400)
+    setTimeout(() => navigate(targetLogin, { replace: true }), 1400)
   }
 
   return (
     <div className="hero-surface-bg bg-dot-grid flex min-h-[80vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-lg space-y-6">
         <div className="text-center">
           <Link to="/" className="inline-block">
             <FixlyLogo size="lg" darkText={theme !== 'dark'} />
@@ -578,58 +620,132 @@ export function ResetPasswordPage() {
             Set a New Password
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Enter your new FixlyPM password below after opening the email recovery link.
+            Enter your new FixlyPM password below after opening your email recovery link.
           </p>
         </div>
-        <div className="card-base p-6 sm:p-8">
+
+        <div className="card-base space-y-5 p-6 sm:p-8">
           {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
           {success && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{success}</span>
             </div>
           )}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                New Password
-              </label>
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 6 characters"
-                className="input-base"
-              />
+
+          {authLoading ? (
+            <p className="text-center text-xs font-medium text-slate-500">
+              Checking password recovery session...
+            </p>
+          ) : isAuthenticated ? (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                Recovery session active! Enter your new password below.
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                  New Password
+                </label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min 6 characters"
+                  className="input-base"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                  Confirm New Password
+                </label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repeat new password"
+                  className="input-base"
+                />
+              </div>
+              <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
+                {submitting ? 'Updating Password...' : 'Save New Password'}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          ) : (
+            <div className="space-y-5">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <p className="font-bold">
+                  Saw &ldquo;This site can&rsquo;t be reached&rdquo; on localhost after clicking the
+                  email?
+                </p>
+                <p className="mt-1 leading-relaxed">
+                  That happens when Supabase&apos;s <strong>Site URL</strong> is still set to{' '}
+                  <code>http://localhost:3000</code>. Copy the full URL from that browser&apos;s
+                  address bar and paste it below to unlock password reset immediately:
+                </p>
+              </div>
+
+              <form onSubmit={handleActivateUrl} className="space-y-3">
+                <label className="block text-xs font-semibold text-navy-800 dark:text-slate-200">
+                  Paste Browser Recovery URL (`localhost:3000/#access_token=...`)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={pastedUrl}
+                  onChange={(e) => setPastedUrl(e.target.value)}
+                  placeholder="http://localhost:3000/#access_token=..."
+                  className="input-base text-xs"
+                />
+                <button type="submit" disabled={submitting} className="btn-primary w-full py-2 text-xs">
+                  <KeyRound className="h-3.5 w-3.5" />
+                  {submitting ? 'Verifying Link...' : 'Activate Recovery Link'}
+                </button>
+              </form>
+
+              <div className="border-t border-slate-200 pt-4 dark:border-navy-800">
+                <form onSubmit={handleResendReset} className="space-y-2.5">
+                  <label className="block text-xs font-semibold text-navy-800 dark:text-slate-200">
+                    Or send another reset email
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="email"
+                      required
+                      value={resendEmail}
+                      onChange={(e) => setResendEmail(e.target.value)}
+                      placeholder="you@gmail.com"
+                      className="input-base text-xs"
+                    />
+                    <button type="submit" disabled={submitting} className="btn-secondary shrink-0 text-xs">
+                      <Mail className="h-3.5 w-3.5" />
+                      Send
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
-                Confirm New Password
-              </label>
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                minLength={6}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repeat new password"
-                className="input-base"
-              />
-            </div>
-            <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
-              {submitting ? 'Updating Password...' : 'Save New Password'}
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </form>
+          )}
+
+          <div className="flex justify-between border-t border-slate-100 pt-3 text-xs dark:border-navy-800">
+            <Link to="/customer/login" className="font-semibold text-electric-600 hover:underline dark:text-electric-400">
+              ← Customer Login
+            </Link>
+            <Link to="/worker/login" className="font-semibold text-electric-600 hover:underline dark:text-electric-400">
+              Worker Login →
+            </Link>
+          </div>
         </div>
       </div>
     </div>
