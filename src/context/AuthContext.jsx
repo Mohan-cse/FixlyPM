@@ -187,12 +187,23 @@ export function AuthProvider({ children }) {
             password,
           })
           if (error) {
+            const msg = error.message || ''
+            const lower = msg.toLowerCase()
+            if (lower.includes('email not confirmed')) {
+              return {
+                ok: false,
+                code: 'email_not_confirmed',
+                error:
+                  'Your email address is not confirmed yet. Check your inbox or click Resend Confirmation Email below.',
+              }
+            }
             return {
               ok: false,
+              code: lower.includes('invalid login credentials') ? 'invalid_credentials' : undefined,
               error:
-                error.message === 'Invalid login credentials'
-                  ? 'Invalid email or password. If you recently signed up, confirm your email inbox first or create a Customer account.'
-                  : error.message,
+                msg === 'Invalid login credentials'
+                  ? 'Invalid email or password. If you forgot your password, click "Forgot password?" below—or create a new Customer account.'
+                  : msg,
             }
           }
 
@@ -252,7 +263,15 @@ export function AuthProvider({ children }) {
             },
           },
         })
-        if (error) return { ok: false, error: error.message }
+        if (error) {
+          const msg = error.message || ''
+          return {
+            ok: false,
+            error: msg.toLowerCase().includes('already registered')
+              ? 'This email is already registered. Please sign in or use Forgot Password to reset your password.'
+              : msg,
+          }
+        }
         if (!data.session) {
           return {
             ok: true,
@@ -318,12 +337,23 @@ export function AuthProvider({ children }) {
             password,
           })
           if (error) {
+            const msg = error.message || ''
+            const lower = msg.toLowerCase()
+            if (lower.includes('email not confirmed')) {
+              return {
+                ok: false,
+                code: 'email_not_confirmed',
+                error:
+                  'Your email address is not confirmed yet. Check your inbox or click Resend Confirmation Email below.',
+              }
+            }
             return {
               ok: false,
+              code: lower.includes('invalid login credentials') ? 'invalid_credentials' : undefined,
               error:
-                error.message === 'Invalid login credentials'
-                  ? 'Invalid email or password. If you recently signed up, confirm your email inbox first or register as a Worker.'
-                  : error.message,
+                msg === 'Invalid login credentials'
+                  ? 'Invalid email or password. This email is either not registered as a Worker yet, has an unconfirmed email, or uses a different password.'
+                  : msg,
             }
           }
 
@@ -410,7 +440,15 @@ export function AuthProvider({ children }) {
             },
           },
         })
-        if (error) return { ok: false, error: error.message }
+        if (error) {
+          const msg = error.message || ''
+          return {
+            ok: false,
+            error: msg.toLowerCase().includes('already registered')
+              ? 'This email is already registered. Please sign in or use Forgot Password to reset your password.'
+              : msg,
+          }
+        }
         if (!data.session) {
           if (
             idProofDataUrl ||
@@ -526,7 +564,15 @@ export function AuthProvider({ children }) {
             email: email.trim().toLowerCase(),
             password: passcode,
           })
-          if (error) return { ok: false, error: error.message }
+          if (error) {
+          const msg = error.message || ''
+          return {
+            ok: false,
+            error: msg.toLowerCase().includes('already registered')
+              ? 'This email is already registered. Please sign in or use Forgot Password to reset your password.'
+              : msg,
+          }
+        }
           const loaded = await loadSupabaseProfile(data.user, { commit: false })
           if (!loaded || loaded.role !== 'admin') {
             await supabase.auth.signOut()
@@ -570,6 +616,56 @@ export function AuthProvider({ children }) {
     [currentUser, userRole, updateCustomerProfile, updateWorkerProfile]
   )
 
+  const requestPasswordReset = useCallback(async (email) => {
+    const cleanEmail = (email || '').trim().toLowerCase()
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Please enter a valid email address.' }
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Password reset requires live Supabase configuration.' }
+    }
+    const base = import.meta.env.BASE_URL || '/'
+    const normalizedBase = base.endsWith('/') ? base : `${base}/`
+    const redirectTo = `${window.location.origin}${normalizedBase}reset-password`
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, { redirectTo })
+    if (error) return { ok: false, error: error.message }
+    return {
+      ok: true,
+      message: `Password reset link sent to ${cleanEmail}. Check your inbox (and Spam folder), then click the link to set a new password.`,
+    }
+  }, [])
+
+  const resendConfirmationEmail = useCallback(async (email) => {
+    const cleanEmail = (email || '').trim().toLowerCase()
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Enter your registered email address first.' }
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Verification resend requires live Supabase configuration.' }
+    }
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: cleanEmail,
+    })
+    if (error) return { ok: false, error: error.message }
+    return {
+      ok: true,
+      message: `Confirmation email re-sent to ${cleanEmail}. Please open your inbox and verify.`,
+    }
+  }, [])
+
+  const updateUserPassword = useCallback(async (newPassword) => {
+    if (!newPassword || newPassword.length < 6) {
+      return { ok: false, error: 'Password must be at least 6 characters long.' }
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { ok: false, error: 'Password update requires live Supabase configuration.' }
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword })
+    if (error) return { ok: false, error: error.message }
+    return { ok: true, message: 'Password updated successfully! You can now sign in with your new password.' }
+  }, [])
+
   const logout = useCallback(async () => {
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut()
@@ -595,6 +691,9 @@ export function AuthProvider({ children }) {
         loginAsDemoWorker,
         loginAdminDemo,
         updateCurrentProfile,
+        requestPasswordReset,
+        resendConfirmationEmail,
+        updateUserPassword,
         logout,
       }}
     >

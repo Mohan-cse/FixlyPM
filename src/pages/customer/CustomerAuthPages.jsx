@@ -1,12 +1,18 @@
 import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle, UserCheck } from 'lucide-react'
+import { Eye, EyeOff, ArrowRight, CheckCircle2, AlertCircle, UserCheck, KeyRound, Mail } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { FixlyLogo } from '../../components/common/FixlyLogo'
 
 export function CustomerLoginPage() {
-  const { loginCustomer, loginAsDemoCustomer, isSupabaseConfigured } = useAuth()
+  const {
+    loginCustomer,
+    loginAsDemoCustomer,
+    requestPasswordReset,
+    resendConfirmationEmail,
+    isSupabaseConfigured,
+  } = useAuth()
   const { theme, t } = usePreferences()
   const navigate = useNavigate()
   const location = useLocation()
@@ -17,6 +23,11 @@ export function CustomerLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState('')
+  const [notice, setNotice] = useState('')
+  const [showForgot, setShowForgot] = useState(false)
+  const [resetEmail, setResetEmail] = useState('')
+  const [sendingReset, setSendingReset] = useState(false)
 
   const fromState = location.state?.from
   const from = fromState
@@ -26,14 +37,45 @@ export function CustomerLoginPage() {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setErrorCode('')
+    setNotice('')
     setSubmitting(true)
     const res = await loginCustomer({ identifier, password, rememberMe })
     setSubmitting(false)
     if (!res.ok) {
       setError(res.error)
+      setErrorCode(res.code || '')
       return
     }
     navigate(from, { replace: true })
+  }
+
+  const handleSendReset = async (e) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    setSendingReset(true)
+    const res = await requestPasswordReset(resetEmail || identifier)
+    setSendingReset(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setNotice(res.message)
+    setShowForgot(false)
+  }
+
+  const handleResendConfirm = async () => {
+    setError('')
+    setNotice('')
+    setSendingReset(true)
+    const res = await resendConfirmationEmail(identifier)
+    setSendingReset(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setNotice(res.message)
   }
 
   const handleQuickSignIn = () => {
@@ -59,11 +101,91 @@ export function CustomerLoginPage() {
         </div>
 
         <div className="card-base p-6 sm:p-8">
-          {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+          {notice && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{notice}</span>
             </div>
+          )}
+
+          {error && (
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {isSupabaseConfigured && (errorCode === 'invalid_credentials' || errorCode === 'email_not_confirmed') && (
+                <div className="mt-2.5 flex flex-wrap gap-2 pl-6">
+                  {errorCode === 'email_not_confirmed' ? (
+                    <button
+                      type="button"
+                      disabled={sendingReset}
+                      onClick={handleResendConfirm}
+                      className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-2.5 py-1 text-[11px] font-bold text-red-800 hover:bg-red-200 dark:bg-red-500/20 dark:text-red-200"
+                    >
+                      <Mail className="h-3 w-3" />
+                      Resend Confirmation Email
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetEmail(identifier)
+                          setShowForgot(true)
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-red-100 px-2.5 py-1 text-[11px] font-bold text-red-800 hover:bg-red-200 dark:bg-red-500/20 dark:text-red-200"
+                      >
+                        <KeyRound className="h-3 w-3" />
+                        Reset Password
+                      </button>
+                      <Link
+                        to="/customer/register"
+                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-navy-900 shadow-sm hover:bg-slate-100 dark:bg-navy-900 dark:text-white"
+                      >
+                        Create Customer Account →
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showForgot && isSupabaseConfigured && (
+            <form
+              onSubmit={handleSendReset}
+              className="mb-5 space-y-3 rounded-xl border border-electric-200 bg-electric-50/70 p-4 dark:border-electric-500/30 dark:bg-electric-500/10"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-navy-900 dark:text-white">
+                  Reset Password via Email
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowForgot(false)}
+                  className="text-xs font-semibold text-slate-500 hover:text-navy-900 dark:text-slate-300"
+                >
+                  Close
+                </button>
+              </div>
+              <input
+                type="email"
+                required
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder="Enter your registered email"
+                className="input-base text-xs"
+              />
+              <button
+                type="submit"
+                disabled={sendingReset}
+                className="btn-primary w-full py-2 text-xs"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {sendingReset ? 'Sending Reset Link...' : 'Send Password Reset Link'}
+              </button>
+            </form>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -125,12 +247,26 @@ export function CustomerLoginPage() {
                 />
                 Keep me signed in
               </label>
-              <Link
-                to="/worker/login"
-                className="text-xs font-semibold text-electric-600 hover:underline dark:text-electric-400"
-              >
-                Worker Login?
-              </Link>
+              <div className="flex items-center gap-3">
+                {isSupabaseConfigured && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetEmail(identifier)
+                      setShowForgot((prev) => !prev)
+                    }}
+                    className="text-xs font-semibold text-slate-500 hover:text-electric-600 dark:text-slate-300"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+                <Link
+                  to="/worker/login"
+                  className="text-xs font-semibold text-electric-600 hover:underline dark:text-electric-400"
+                >
+                  Worker Login?
+                </Link>
+              </div>
             </div>
 
             <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
@@ -392,6 +528,108 @@ export function CustomerRegisterPage() {
               Sign In
             </Link>
           </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ResetPasswordPage() {
+  const { updateUserPassword } = useAuth()
+  const { theme } = usePreferences()
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSuccess('')
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.')
+      return
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+    setSubmitting(true)
+    const res = await updateUserPassword(password)
+    setSubmitting(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setSuccess(res.message)
+    setTimeout(() => navigate('/customer/login', { replace: true }), 1400)
+  }
+
+  return (
+    <div className="hero-surface-bg bg-dot-grid flex min-h-[80vh] items-center justify-center bg-surface-subtle px-4 py-12 dark:bg-navy-950">
+      <div className="w-full max-w-md space-y-6">
+        <div className="text-center">
+          <Link to="/" className="inline-block">
+            <FixlyLogo size="lg" darkText={theme !== 'dark'} />
+          </Link>
+          <h1 className="mt-4 text-2xl font-extrabold text-navy-900 dark:text-white">
+            Set a New Password
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Enter your new FixlyPM password below after opening the email recovery link.
+          </p>
+        </div>
+        <div className="card-base p-6 sm:p-8">
+          {error && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+          {success && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{success}</span>
+            </div>
+          )}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                New Password
+              </label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Min 6 characters"
+                className="input-base"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-navy-800 dark:text-slate-200">
+                Confirm New Password
+              </label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repeat new password"
+                className="input-base"
+              />
+            </div>
+            <button type="submit" disabled={submitting} className="btn-primary w-full py-2.5">
+              {submitting ? 'Updating Password...' : 'Save New Password'}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </form>
         </div>
       </div>
     </div>

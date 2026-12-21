@@ -14,7 +14,7 @@ import { HomePage } from './pages/public/HomePage'
 import { AboutPage, ContactPage, PrivacyPage, TermsPage } from './pages/public/PublicInfoPages'
 import { NotFoundPage } from './pages/public/NotFoundPage'
 
-import { CustomerLoginPage, CustomerRegisterPage } from './pages/customer/CustomerAuthPages'
+import { CustomerLoginPage, CustomerRegisterPage, ResetPasswordPage } from './pages/customer/CustomerAuthPages'
 import { CustomerDashboardPage } from './pages/customer/CustomerDashboardPage'
 import { CustomerServicesPage } from './pages/customer/CustomerServicesPage'
 import { WorkerListPage } from './pages/customer/WorkerListPage'
@@ -101,6 +101,7 @@ export default function App() {
                     </GuestOnlyRoute>
                   }
                 />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
               </Route>
 
               {/* Customer Portal Routes */}

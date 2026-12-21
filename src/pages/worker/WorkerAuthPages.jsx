@@ -11,6 +11,8 @@ import {
   MapPin,
   CheckSquare,
   Upload,
+  KeyRound,
+  Mail,
 } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
@@ -19,7 +21,13 @@ import { FixlyLogo } from '../../components/common/FixlyLogo'
 import { compressImageFileToDataUrl } from '../../utils/imageUtils'
 
 export function WorkerLoginPage() {
-  const { loginWorker, loginAsDemoWorker, isSupabaseConfigured } = useAuth()
+  const {
+    loginWorker,
+    loginAsDemoWorker,
+    requestPasswordReset,
+    resendConfirmationEmail,
+    isSupabaseConfigured,
+  } = useAuth()
   const { t } = usePreferences()
   const navigate = useNavigate()
   const location = useLocation()
@@ -29,20 +37,56 @@ export function WorkerLoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState('')
+  const [notice, setNotice] = useState('')
+  const [showForgot, setShowForgot] = useState(false)
+  const [resetEmail, setResetEmail] = useState('')
+  const [sendingReset, setSendingReset] = useState(false)
 
   const from = location.state?.from?.pathname || '/worker/dashboard'
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setErrorCode('')
+    setNotice('')
     setSubmitting(true)
     const res = await loginWorker({ identifier, password })
     setSubmitting(false)
     if (!res.ok) {
       setError(res.error)
+      setErrorCode(res.code || '')
       return
     }
     navigate(from, { replace: true })
+  }
+
+  const handleSendReset = async (e) => {
+    e.preventDefault()
+    setError('')
+    setNotice('')
+    setSendingReset(true)
+    const res = await requestPasswordReset(resetEmail || identifier)
+    setSendingReset(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setNotice(res.message)
+    setShowForgot(false)
+  }
+
+  const handleResendConfirm = async () => {
+    setError('')
+    setNotice('')
+    setSendingReset(true)
+    const res = await resendConfirmationEmail(identifier)
+    setSendingReset(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    setNotice(res.message)
   }
 
   const handleQuickWorker = () => {
@@ -70,11 +114,89 @@ export function WorkerLoginPage() {
         </div>
 
         <div className="rounded-2xl border border-navy-800 bg-navy-900 p-6 shadow-xl sm:p-8">
-          {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs font-medium text-red-200">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+          {notice && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-medium text-emerald-200">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{notice}</span>
             </div>
+          )}
+
+          {error && (
+            <div className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs font-medium text-red-200">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {isSupabaseConfigured && (errorCode === 'invalid_credentials' || errorCode === 'email_not_confirmed') && (
+                <div className="mt-2.5 flex flex-wrap gap-2 pl-6">
+                  {errorCode === 'email_not_confirmed' ? (
+                    <button
+                      type="button"
+                      disabled={sendingReset}
+                      onClick={handleResendConfirm}
+                      className="inline-flex items-center gap-1 rounded-lg bg-red-500/20 px-2.5 py-1 text-[11px] font-bold text-red-100 hover:bg-red-500/30"
+                    >
+                      <Mail className="h-3 w-3" />
+                      Resend Confirmation Email
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResetEmail(identifier)
+                          setShowForgot(true)
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-red-500/20 px-2.5 py-1 text-[11px] font-bold text-red-100 hover:bg-red-500/30"
+                      >
+                        <KeyRound className="h-3 w-3" />
+                        Reset Password
+                      </button>
+                      <Link
+                        to="/worker/register"
+                        className="inline-flex items-center gap-1 rounded-lg bg-electric-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-electric-700"
+                      >
+                        Create Worker Account →
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {showForgot && isSupabaseConfigured && (
+            <form
+              onSubmit={handleSendReset}
+              className="mb-5 space-y-3 rounded-xl border border-electric-500/30 bg-navy-950 p-4"
+            >
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-white">Reset Password via Email</p>
+                <button
+                  type="button"
+                  onClick={() => setShowForgot(false)}
+                  className="text-xs font-semibold text-slate-400 hover:text-white"
+                >
+                  Close
+                </button>
+              </div>
+              <input
+                type="email"
+                required
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                placeholder="Enter your registered email"
+                className="w-full rounded-xl border border-navy-700 bg-navy-900 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-electric-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sendingReset}
+                className="btn-primary w-full py-2 text-xs"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {sendingReset ? 'Sending Reset Link...' : 'Send Password Reset Link'}
+              </button>
+            </form>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -145,10 +267,22 @@ export function WorkerLoginPage() {
             </>
           )}
 
-          <div className="mt-5 flex items-center justify-between text-xs text-slate-400">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
             <Link to="/customer/login" className="hover:text-white">
               Customer Login?
             </Link>
+            {isSupabaseConfigured && (
+              <button
+                type="button"
+                onClick={() => {
+                  setResetEmail(identifier)
+                  setShowForgot((prev) => !prev)
+                }}
+                className="hover:text-white"
+              >
+                Forgot password?
+              </button>
+            )}
             <Link to="/worker/register" className="font-bold text-electric-400 hover:underline">
               Register as a Worker →
             </Link>
