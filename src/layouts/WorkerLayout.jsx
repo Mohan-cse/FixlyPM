@@ -224,28 +224,28 @@ export function WorkerLayout() {
       )}
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 dark:border-navy-800 dark:bg-navy-900 sm:px-6">
-          <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 dark:border-navy-800 dark:bg-navy-900 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-xl border border-slate-200 p-2 text-navy-800 hover:bg-surface-muted dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800 lg:hidden"
+              className="shrink-0 rounded-xl border border-slate-200 p-2 text-navy-800 hover:bg-surface-muted dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800 lg:hidden"
               aria-label="Open worker menu"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="hidden min-w-0 sm:block">
+              <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
                 {t('workerConsole')}
               </p>
-              <p className="text-sm font-bold text-navy-900 dark:text-white">
+              <p className="truncate text-sm font-bold text-navy-900 dark:text-white">
                 {currentUser?.profession}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             <PwaInstallButton className="hidden sm:inline-flex" />
             {pushState === 'default' && (
               <button
@@ -261,14 +261,17 @@ export function WorkerLayout() {
             <button
               type="button"
               onClick={() => currentUser && toggleWorkerAvailability(currentUser.id)}
-              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+              className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-bold transition-colors sm:gap-2 sm:px-3.5 sm:text-xs ${
                 currentUser?.isOnline
                   ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300'
                   : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-navy-800 dark:text-slate-300'
               }`}
             >
-              <Power className="h-3.5 w-3.5" />
-              {currentUser?.isOnline ? t('onlineAccepting') : t('offline')}
+              <Power className="h-3.5 w-3.5 shrink-0" />
+              <span className="sm:hidden">{currentUser?.isOnline ? 'Online' : 'Offline'}</span>
+              <span className="hidden sm:inline">
+                {currentUser?.isOnline ? t('onlineAccepting') : t('offline')}
+              </span>
             </button>
 
             <Link
