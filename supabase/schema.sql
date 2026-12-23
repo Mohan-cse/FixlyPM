@@ -39,6 +39,21 @@ as $$
   );
 $$;
 
+-- Helper: check if current customer has an active/completed booking assigned to a worker
+create or replace function public.is_customer_with_assigned_worker(p_worker_id uuid)
+returns boolean
+language sql
+stable
+security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.bookings b
+    where b.worker_id = p_worker_id
+      and b.customer_id = auth.uid()
+      and b.booking_status <> 'Cancelled'
+  );
+$$;
+
 -- 2. SERVICES TABLE
 create table if not exists public.services (
   id text primary key,
@@ -335,14 +350,14 @@ alter table public.bookings enable row level security;
 alter table public.reviews enable row level security;
 alter table public.notifications enable row level security;
 
--- Profiles
+-- Profiles (private: only self, admin, or active booking counterparties)
 drop policy if exists "Read profiles" on public.profiles;
 create policy "Read profiles" on public.profiles for select
   using (
     auth.uid() = id
     or public.is_admin()
-    or role = 'worker'
     or public.is_assigned_worker_for_customer(id)
+    or public.is_customer_with_assigned_worker(id)
   );
 
 drop policy if exists "Update own profile" on public.profiles;
@@ -358,16 +373,22 @@ drop policy if exists "Admins manage services" on public.services;
 create policy "Admins manage services" on public.services for all
   using (public.is_admin()) with check (public.is_admin());
 
--- Worker profiles
+-- Worker profiles (restricted: public listing uses get_public_workers() RPC; IDs & raw GPS stay private)
 drop policy if exists "Anyone reads worker profiles" on public.worker_profiles;
-create policy "Anyone reads worker profiles" on public.worker_profiles for select using (true);
+drop policy if exists "Read worker profiles authorized" on public.worker_profiles;
+create policy "Read worker profiles authorized" on public.worker_profiles for select
+  using (
+    auth.uid() = id
+    or public.is_admin()
+    or public.is_customer_with_assigned_worker(id)
+  );
 
 drop policy if exists "Workers or admins update worker profiles" on public.worker_profiles;
 create policy "Workers or admins update worker profiles" on public.worker_profiles for update
   using (auth.uid() = id or public.is_admin())
   with check (auth.uid() = id or public.is_admin());
 
--- Bookings
+-- Bookings (open pending feed goes through masked get_worker_open_bookings() RPC)
 drop policy if exists "Customers create bookings" on public.bookings;
 create policy "Customers create bookings" on public.bookings for insert
   with check (auth.uid() = customer_id);
@@ -379,16 +400,6 @@ create policy "Authorized users view bookings" on public.bookings for select
     or auth.uid() = worker_id
     or auth.uid() = requested_worker_id
     or public.is_admin()
-    or (
-      booking_status = 'Pending'
-      and worker_id is null
-      and (requested_worker_id is null or requested_worker_id = auth.uid())
-      and exists (
-        select 1 from public.worker_profiles wp
-        where wp.id = auth.uid()
-      )
-    )
-    or (auth.uid() = any(rejected_by_worker_ids))
   );
 
 -- Reviews
@@ -748,19 +759,165 @@ drop policy if exists "Admins update support inquiries" on public.support_inquir
 create policy "Admins update support inquiries" on public.support_inquiries for update
   using (public.is_admin());
 
+-- Safe public worker directory RPC (hides email, mobile, ID proofs, trade certs, and exact street GPS)
+create or replace function public.get_public_workers()
+returns table (
+  id uuid,
+  full_name text,
+  service_id text,
+  service_ids text[],
+  profession text,
+  experience_years integer,
+  service_area text,
+  city text,
+  description text,
+  skills text[],
+  estimated_price integer,
+  is_online boolean,
+  verification_status text,
+  avatar_bg text,
+  rating numeric,
+  review_count integer,
+  completed_jobs integer,
+  whatsapp_alerts_enabled boolean,
+  approx_lat numeric,
+  approx_lng numeric
+)
+language sql
+stable
+security definer set search_path = public
+as $$
+  select
+    wp.id,
+    p.full_name,
+    wp.service_id,
+    wp.service_ids,
+    wp.profession,
+    wp.experience_years,
+    wp.service_area,
+    wp.city,
+    wp.description,
+    wp.skills,
+    wp.estimated_price,
+    wp.is_online,
+    wp.verification_status,
+    wp.avatar_bg,
+    wp.rating,
+    wp.review_count,
+    wp.completed_jobs,
+    wp.whatsapp_alerts_enabled,
+    case
+      when (wp.live_location->>'lat') ~ '^-?\d+(\.\d+)?$'
+      then round((wp.live_location->>'lat')::numeric, 2)
+      else null
+    end as approx_lat,
+    case
+      when (wp.live_location->>'lng') ~ '^-?\d+(\.\d+)?$'
+      then round((wp.live_location->>'lng')::numeric, 2)
+      else null
+    end as approx_lng
+  from public.worker_profiles wp
+  join public.profiles p on p.id = wp.id;
+$$;
+
+-- Safe masked open-bookings RPC for registered workers (masks completion_otp, customer_mobile, and door building until accepted)
+create or replace function public.get_worker_open_bookings()
+returns setof public.bookings
+language plpgsql
+stable
+security definer set search_path = public
+as $$
+declare
+  v_row public.bookings;
+begin
+  if auth.uid() is null or not exists (select 1 from public.worker_profiles where id = auth.uid()) then
+    return;
+  end if;
+
+  for v_row in
+    select *
+    from public.bookings b
+    where b.booking_status = 'Pending'
+      and b.worker_id is null
+      and (b.requested_worker_id is null or b.requested_worker_id = auth.uid())
+      and not (auth.uid() = any(b.rejected_by_worker_ids))
+    order by b.created_at desc
+  loop
+    v_row.completion_otp := '';
+    v_row.customer_mobile := '';
+    v_row.address := coalesce(v_row.address, '{}'::jsonb) - 'building' - 'directions';
+    return next v_row;
+  end loop;
+end;
+$$;
+
+-- Private Supabase Storage buckets for Worker ID docs and Booking Photos / Voice Notes
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('worker-docs', 'worker-docs', false, 5242880, array['image/jpeg','image/png','image/webp','application/pdf']),
+  ('booking-media', 'booking-media', false, 6291456, array['image/jpeg','image/png','image/webp','audio/webm','audio/mp4','audio/ogg','audio/mpeg'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Workers manage own verification docs" on storage.objects;
+create policy "Workers manage own verification docs" on storage.objects
+  for all to authenticated
+  using (bucket_id = 'worker-docs' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'worker-docs' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Admins read worker verification docs" on storage.objects;
+create policy "Admins read worker verification docs" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'worker-docs' and public.is_admin());
+
+drop policy if exists "Users upload own booking media" on storage.objects;
+create policy "Users upload own booking media" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'booking-media' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Authorized users read booking media" on storage.objects;
+create policy "Authorized users read booking media" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'booking-media'
+    and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or public.is_admin()
+      or exists (
+        select 1 from public.bookings b
+        where b.booking_code = (storage.foldername(name))[2]
+          and (
+            b.customer_id = auth.uid()
+            or b.worker_id = auth.uid()
+            or (
+              b.booking_status = 'Pending'
+              and exists (select 1 from public.worker_profiles wp where wp.id = auth.uid())
+            )
+          )
+      )
+    )
+  );
+
 -- Explicit table & function grants for anon / authenticated roles
 grant usage on schema public to anon, authenticated;
 
-grant select on public.services, public.worker_profiles, public.reviews, public.profiles to anon, authenticated;
+revoke select on public.profiles, public.worker_profiles from anon;
+grant select on public.services, public.reviews to anon, authenticated;
 grant insert on public.support_inquiries to anon, authenticated;
 grant select, update on public.support_inquiries to authenticated;
 grant insert, update, delete on public.services to authenticated;
-grant insert, update on public.profiles, public.worker_profiles to authenticated;
+grant select, insert, update on public.profiles, public.worker_profiles to authenticated;
 grant select, insert on public.bookings to authenticated;
 grant insert on public.reviews to authenticated;
 grant select, update on public.notifications to authenticated;
 
 grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.is_assigned_worker_for_customer(uuid) to authenticated;
+grant execute on function public.is_customer_with_assigned_worker(uuid) to authenticated;
+grant execute on function public.get_public_workers() to anon, authenticated;
+grant execute on function public.get_worker_open_bookings() to authenticated;
 grant execute on function public.accept_booking(uuid) to authenticated;
 grant execute on function public.reject_booking(uuid) to authenticated;
 grant execute on function public.advance_booking_status(uuid, text, text) to authenticated;

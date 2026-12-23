@@ -3,6 +3,7 @@ import { readStorage, writeStorage, removeStorage, generateDemoId } from '../uti
 import { useBooking } from './BookingContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { mapCustomerRow, mapWorkerRow } from '../lib/supabaseMappers'
+import { isStorageRef, resolveSignedUrlsBatch } from '../lib/supabaseStorage'
 
 const AuthContext = createContext(null)
 
@@ -86,7 +87,7 @@ export function AuthProvider({ children }) {
         .select('*, profiles(full_name, email, mobile)')
         .eq('id', authUser.id)
         .single()
-      const mappedWorker = wrk
+      let mappedWorker = wrk
         ? mapWorkerRow(wrk)
         : {
             id: profile.id,
@@ -96,6 +97,15 @@ export function AuthProvider({ children }) {
             profession: 'Service Professional',
             isOnline: true,
           }
+      const docRefs = [mappedWorker.idProofDataUrl, mappedWorker.tradeCertDataUrl].filter(isStorageRef)
+      if (docRefs.length > 0) {
+        const signed = await resolveSignedUrlsBatch(docRefs, 3600)
+        mappedWorker = {
+          ...mappedWorker,
+          idProofDataUrl: signed.get(mappedWorker.idProofDataUrl) || mappedWorker.idProofDataUrl,
+          tradeCertDataUrl: signed.get(mappedWorker.tradeCertDataUrl) || mappedWorker.tradeCertDataUrl,
+        }
+      }
       if (commit) {
         setSupabaseProfile(mappedWorker)
         setSupabaseRole('worker')

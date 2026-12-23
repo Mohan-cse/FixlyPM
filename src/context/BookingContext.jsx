@@ -8,13 +8,51 @@ import { useNotifications } from './NotificationContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import {
   mapServiceRow,
+  mapPublicWorkerRow,
   mapWorkerRow,
   mapCustomerRow,
   mapBookingRow,
   mapSupportInquiryRow,
 } from '../lib/supabaseMappers'
+import {
+  STORAGE_BUCKETS,
+  isStorageRef,
+  uploadMediaToBucket,
+  resolveSignedUrlsBatch,
+} from '../lib/supabaseStorage'
 
 const BookingContext = createContext(null)
+
+/**
+ * Hydrates a booking row returned by an RPC, resolving private `storage://` media URLs
+ * or preserving existing already-signed media URLs in React state.
+ */
+async function hydrateMappedBooking(data, existing = null) {
+  const mapped = mapBookingRow(data)
+  const refs = [
+    mapped.imageDataUrl,
+    mapped.afterWorkPhotoDataUrl,
+    mapped.voiceNoteDataUrl,
+  ].filter(isStorageRef)
+
+  const signedMap = refs.length > 0 ? await resolveSignedUrlsBatch(refs, 3600) : new Map()
+  return {
+    ...mapped,
+    imageDataUrl:
+      signedMap.get(mapped.imageDataUrl) ||
+      (isStorageRef(mapped.imageDataUrl) ? existing?.imageDataUrl || '' : mapped.imageDataUrl),
+    afterWorkPhotoDataUrl:
+      signedMap.get(mapped.afterWorkPhotoDataUrl) ||
+      (isStorageRef(mapped.afterWorkPhotoDataUrl)
+        ? existing?.afterWorkPhotoDataUrl || ''
+        : mapped.afterWorkPhotoDataUrl),
+    voiceNoteDataUrl:
+      signedMap.get(mapped.voiceNoteDataUrl) ||
+      (isStorageRef(mapped.voiceNoteDataUrl)
+        ? existing?.voiceNoteDataUrl || ''
+        : mapped.voiceNoteDataUrl),
+  }
+}
 
 export function BookingProvider({ children }) {
   const { addNotification } = useNotifications()
@@ -50,6 +88,8 @@ export function BookingProvider({ children }) {
   const [refreshingBookings, setRefreshingBookings] = useState(false)
   const activeUserIdRef = useRef(null)
   const supportTableMissingRef = useRef(false)
+  const publicRpcMissingRef = useRef(false)
+  const openBookingsRpcMissingRef = useRef(false)
 
   useEffect(() => {
     if (!isSupabaseConfigured) writeStorage('services', services)
@@ -75,50 +115,147 @@ export function BookingProvider({ children }) {
     if (!isSupabaseConfigured || !supabase) return
     activeUserIdRef.current = userId || null
 
-    const [servicesRes, initialWorkersRes, reviewsRes] = await Promise.all([
+    const [servicesRes, reviewsRes] = await Promise.all([
       supabase.from('services').select('*').order('name'),
-      supabase.from('worker_profiles').select('*, profiles(full_name, email, mobile)'),
       supabase.from('reviews').select('*').order('created_at', { ascending: false }),
     ])
-
-    let workersRes = initialWorkersRes
-    if (workersRes.error) {
-      // Fallback when anon/public policy cannot join profiles before latest schema.sql is executed
-      workersRes = await supabase.from('worker_profiles').select('*')
-    }
 
     if (!servicesRes.error && Array.isArray(servicesRes.data) && servicesRes.data.length > 0) {
       setServices(servicesRes.data.map(mapServiceRow))
     }
 
     const reviewsList = !reviewsRes.error && Array.isArray(reviewsRes.data) ? reviewsRes.data : []
-    if (!workersRes.error && Array.isArray(workersRes.data)) {
-      setWorkers(workersRes.data.map((w) => mapWorkerRow(w, reviewsList)))
+
+    let baseWorkers = []
+    if (!publicRpcMissingRef.current) {
+      const publicRpcRes = await supabase.rpc('get_public_workers')
+      if (!publicRpcRes.error && Array.isArray(publicRpcRes.data)) {
+        baseWorkers = publicRpcRes.data.map((w) => mapPublicWorkerRow(w, reviewsList))
+      } else {
+        const msg = (publicRpcRes.error?.message || '').toLowerCase()
+        if (
+          publicRpcRes.error?.code === 'PGRST202' ||
+          publicRpcRes.error?.code === '42883' ||
+          msg.includes('get_public_workers')
+        ) {
+          publicRpcMissingRef.current = true
+        }
+      }
+    }
+
+    if (publicRpcMissingRef.current) {
+      let legacyWorkersRes = await supabase
+        .from('worker_profiles')
+        .select('*, profiles(full_name, email, mobile)')
+      if (legacyWorkersRes.error) {
+        legacyWorkersRes = await supabase.from('worker_profiles').select('*')
+      }
+      if (!legacyWorkersRes.error && Array.isArray(legacyWorkersRes.data)) {
+        baseWorkers = legacyWorkersRes.data.map((w) => mapWorkerRow(w, reviewsList))
+      }
     }
 
     if (!userId) {
+      setWorkers(baseWorkers)
       setBookings([])
       setCustomers([])
       setBookingsError('')
       return
     }
 
-    const [bookingsRes, customersRes, inquiriesRes] = await Promise.all([
-      supabase
-        .from('bookings')
-        .select('*, reviews(*)')
-        .order('created_at', { ascending: false }),
-      supabase.from('profiles').select('*').eq('role', 'customer'),
-      supportTableMissingRef.current
-        ? Promise.resolve({ data: null, error: null })
-        : supabase.from('support_inquiries').select('*').order('created_at', { ascending: false }),
-    ])
+    const [authorizedWorkersRes, bookingsRes, openBookingsRes, customersRes, inquiriesRes] =
+      await Promise.all([
+        supabase.from('worker_profiles').select('*, profiles(full_name, email, mobile)'),
+        supabase
+          .from('bookings')
+          .select('*, reviews(*)')
+          .order('created_at', { ascending: false }),
+        openBookingsRpcMissingRef.current
+          ? Promise.resolve({ data: null, error: null })
+          : supabase.rpc('get_worker_open_bookings'),
+        supabase.from('profiles').select('*').eq('role', 'customer'),
+        supportTableMissingRef.current
+          ? Promise.resolve({ data: null, error: null })
+          : supabase.from('support_inquiries').select('*').order('created_at', { ascending: false }),
+      ])
 
-    if (bookingsRes.error) {
+    if (openBookingsRes?.error) {
+      const msg = (openBookingsRes.error.message || '').toLowerCase()
+      if (
+        openBookingsRes.error.code === 'PGRST202' ||
+        openBookingsRes.error.code === '42883' ||
+        msg.includes('get_worker_open_bookings')
+      ) {
+        openBookingsRpcMissingRef.current = true
+      }
+    }
+
+    const authWorkersList =
+      !authorizedWorkersRes.error && Array.isArray(authorizedWorkersRes.data)
+        ? authorizedWorkersRes.data.map((w) => mapWorkerRow(w, reviewsList))
+        : []
+
+    const directBookings =
+      !bookingsRes.error && Array.isArray(bookingsRes.data)
+        ? bookingsRes.data.map(mapBookingRow)
+        : []
+    const openWorkerBookings =
+      !openBookingsRes?.error && Array.isArray(openBookingsRes?.data)
+        ? openBookingsRes.data.map(mapBookingRow)
+        : []
+
+    const seenBookingCodes = new Set()
+    const mergedBookings = []
+    for (const item of [...directBookings, ...openWorkerBookings]) {
+      if (!seenBookingCodes.has(item.bookingId)) {
+        seenBookingCodes.add(item.bookingId)
+        mergedBookings.push(item)
+      }
+    }
+
+    const mediaRefsToSign = []
+    authWorkersList.forEach((w) => {
+      if (isStorageRef(w.idProofDataUrl)) mediaRefsToSign.push(w.idProofDataUrl)
+      if (isStorageRef(w.tradeCertDataUrl)) mediaRefsToSign.push(w.tradeCertDataUrl)
+    })
+    mergedBookings.forEach((b) => {
+      if (isStorageRef(b.imageDataUrl)) mediaRefsToSign.push(b.imageDataUrl)
+      if (isStorageRef(b.afterWorkPhotoDataUrl)) mediaRefsToSign.push(b.afterWorkPhotoDataUrl)
+      if (isStorageRef(b.voiceNoteDataUrl)) mediaRefsToSign.push(b.voiceNoteDataUrl)
+    })
+
+    const signedUrlMap = await resolveSignedUrlsBatch(mediaRefsToSign, 3600)
+    const resolveUrl = (val) => (val && signedUrlMap.get(val)) || val
+
+    const hydratedAuthWorkers = authWorkersList.map((w) => ({
+      ...w,
+      idProofDataUrl: resolveUrl(w.idProofDataUrl),
+      tradeCertDataUrl: resolveUrl(w.tradeCertDataUrl),
+    }))
+
+    const authWorkerById = new Map(hydratedAuthWorkers.map((w) => [w.id, w]))
+    const mergedWorkers =
+      baseWorkers.length > 0
+        ? baseWorkers.map((pub) => {
+            const priv = authWorkerById.get(pub.id)
+            return priv ? { ...pub, ...priv } : pub
+          })
+        : hydratedAuthWorkers
+
+    setWorkers(mergedWorkers)
+
+    if (bookingsRes.error && mergedBookings.length === 0) {
       setBookingsError(bookingsRes.error.message || 'Could not load bookings.')
-    } else if (Array.isArray(bookingsRes.data)) {
+    } else {
       setBookingsError('')
-      setBookings(bookingsRes.data.map(mapBookingRow))
+      setBookings(
+        mergedBookings.map((b) => ({
+          ...b,
+          imageDataUrl: resolveUrl(b.imageDataUrl),
+          afterWorkPhotoDataUrl: resolveUrl(b.afterWorkPhotoDataUrl),
+          voiceNoteDataUrl: resolveUrl(b.voiceNoteDataUrl),
+        }))
+      )
     }
     if (!customersRes.error && Array.isArray(customersRes.data)) {
       setCustomers(customersRes.data.map(mapCustomerRow))
@@ -199,7 +336,7 @@ export function BookingProvider({ children }) {
       if (normalizedUid) {
         pollTimer = window.setInterval(() => {
           fetchSupabaseData(normalizedUid)
-        }, 10000)
+        }, 45000)
       }
     }
 
@@ -279,9 +416,23 @@ export function BookingProvider({ children }) {
       if (updates.liveLocation !== undefined) workerPatch.live_location = updates.liveLocation
       if (updates.avatarBg !== undefined) workerPatch.avatar_bg = updates.avatarBg
       if (updates.idProofName !== undefined) workerPatch.id_proof_name = updates.idProofName
-      if (updates.idProofDataUrl !== undefined) workerPatch.id_proof_data_url = updates.idProofDataUrl
+      if (updates.idProofDataUrl !== undefined) {
+        workerPatch.id_proof_data_url = await uploadMediaToBucket({
+          bucket: STORAGE_BUCKETS.WORKER_DOCS,
+          pathPrefix: workerId,
+          fileBaseName: `id-proof-${Date.now()}`,
+          dataUrl: updates.idProofDataUrl,
+        })
+      }
       if (updates.tradeCertName !== undefined) workerPatch.trade_cert_name = updates.tradeCertName
-      if (updates.tradeCertDataUrl !== undefined) workerPatch.trade_cert_data_url = updates.tradeCertDataUrl
+      if (updates.tradeCertDataUrl !== undefined) {
+        workerPatch.trade_cert_data_url = await uploadMediaToBucket({
+          bucket: STORAGE_BUCKETS.WORKER_DOCS,
+          pathPrefix: workerId,
+          fileBaseName: `trade-cert-${Date.now()}`,
+          dataUrl: updates.tradeCertDataUrl,
+        })
+      }
       if (updates.verificationNotes !== undefined) {
         workerPatch.verification_notes = updates.verificationNotes
       }
@@ -379,6 +530,21 @@ export function BookingProvider({ children }) {
       ]
 
       if (isSupabaseConfigured && supabase) {
+        const [storedImageRef, storedVoiceRef] = await Promise.all([
+          uploadMediaToBucket({
+            bucket: STORAGE_BUCKETS.BOOKING_MEDIA,
+            pathPrefix: `${payload.customerId}/${bookingCode}`,
+            fileBaseName: 'before-photo',
+            dataUrl: payload.imageDataUrl || '',
+          }),
+          uploadMediaToBucket({
+            bucket: STORAGE_BUCKETS.BOOKING_MEDIA,
+            pathPrefix: `${payload.customerId}/${bookingCode}`,
+            fileBaseName: 'voice-note',
+            dataUrl: payload.voiceNoteDataUrl || '',
+          }),
+        ])
+
         const bookingRowPayload = {
           booking_code: bookingCode,
           customer_id: payload.customerId,
@@ -390,8 +556,8 @@ export function BookingProvider({ children }) {
           problem_description: payload.problemDescription,
           additional_requirements: payload.additionalRequirements || '',
           image_attachment_name: payload.imageAttachmentName || '',
-          image_data_url: payload.imageDataUrl || '',
-          voice_note_data_url: payload.voiceNoteDataUrl || '',
+          image_data_url: storedImageRef || '',
+          voice_note_data_url: storedVoiceRef || '',
           callback_requested: Boolean(payload.callbackRequested),
           is_emergency: Boolean(payload.isEmergency),
           address: payload.address,
@@ -447,11 +613,11 @@ export function BookingProvider({ children }) {
         const mapped = mapBookingRow({
           ...data,
           image_data_url:
-            data?.image_data_url || data?.address?.photoDataUrl || payload.imageDataUrl || '',
+            payload.imageDataUrl || data?.image_data_url || data?.address?.photoDataUrl || '',
           voice_note_data_url:
+            payload.voiceNoteDataUrl ||
             data?.voice_note_data_url ||
             data?.address?.voiceNoteDataUrl ||
-            payload.voiceNoteDataUrl ||
             '',
           callback_requested:
             data?.callback_requested ??
@@ -548,9 +714,9 @@ export function BookingProvider({ children }) {
         if (error) {
           return { ok: false, error: error.message }
         }
-        const mapped = mapBookingRow(data)
-        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
-        return { ok: true, booking: mapped }
+        const hydrated = await hydrateMappedBooking(data, existing)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? hydrated : b)))
+        return { ok: true, booking: hydrated }
       }
 
       const worker = workers.find((w) => w.id === workerId)
@@ -644,9 +810,9 @@ export function BookingProvider({ children }) {
         if (error) {
           return { ok: false, error: error.message }
         }
-        const mapped = mapBookingRow(data)
-        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
-        return { ok: true, booking: mapped }
+        const hydrated = await hydrateMappedBooking(data, existing)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? hydrated : b)))
+        return { ok: true, booking: hydrated }
       }
 
       const worker = workers.find((w) => w.id === workerId)
@@ -737,9 +903,9 @@ export function BookingProvider({ children }) {
           p_warranty_days: cleanWarranty,
         })
         if (error) return { ok: false, error: error.message }
-        const mapped = mapBookingRow(data)
-        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
-        return { ok: true, booking: mapped }
+        const hydrated = await hydrateMappedBooking(data, existing)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? hydrated : b)))
+        return { ok: true, booking: hydrated }
       }
 
       if (existing.workerId !== workerId) {
@@ -789,9 +955,9 @@ export function BookingProvider({ children }) {
           p_decision: safeDecision,
         })
         if (error) return { ok: false, error: error.message }
-        const mapped = mapBookingRow(data)
-        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
-        return { ok: true, booking: mapped }
+        const hydrated = await hydrateMappedBooking(data, existing)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? hydrated : b)))
+        return { ok: true, booking: hydrated }
       }
 
       if (existing.customerId !== customerId) {
@@ -831,14 +997,24 @@ export function BookingProvider({ children }) {
       if (!existing) return { ok: false, error: 'Booking not found.' }
 
       if (isSupabaseConfigured && supabase) {
+        const storedAfterRef = await uploadMediaToBucket({
+          bucket: STORAGE_BUCKETS.BOOKING_MEDIA,
+          pathPrefix: `${workerId}/${bookingId}`,
+          fileBaseName: 'after-photo',
+          dataUrl: photoDataUrl || '',
+        })
         const { data, error } = await supabase.rpc('submit_after_work_photo', {
           p_booking_id: existing.id,
-          p_photo_data_url: photoDataUrl || '',
+          p_photo_data_url: storedAfterRef || '',
         })
         if (error) return { ok: false, error: error.message }
-        const mapped = mapBookingRow(data)
-        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
-        return { ok: true, booking: mapped }
+        const hydrated = await hydrateMappedBooking(data, existing)
+        const finalBooking = {
+          ...hydrated,
+          afterWorkPhotoDataUrl: photoDataUrl || hydrated.afterWorkPhotoDataUrl,
+        }
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? finalBooking : b)))
+        return { ok: true, booking: finalBooking }
       }
 
       if (existing.workerId !== workerId) {
@@ -866,9 +1042,9 @@ export function BookingProvider({ children }) {
         if (error) {
           return { ok: false, error: error.message }
         }
-        const mapped = mapBookingRow(data)
-        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? mapped : b)))
-        return { ok: true, booking: mapped }
+        const hydrated = await hydrateMappedBooking(data, existing)
+        setBookings((prev) => prev.map((b) => (b.bookingId === bookingId ? hydrated : b)))
+        return { ok: true, booking: hydrated }
       }
 
       if (existing.customerId !== customerId) {

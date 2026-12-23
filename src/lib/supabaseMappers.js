@@ -12,6 +12,60 @@ export function mapServiceRow(row) {
   }
 }
 
+export function mapPublicWorkerRow(row, reviews = []) {
+  const workerReviews = reviews
+    .filter((r) => r.worker_id === row.id)
+    .map((r) => ({
+      id: r.id,
+      customerName: r.customer_name || 'Verified Customer',
+      rating: Number(r.rating),
+      comment: r.comment,
+      date: (r.created_at || '').split('T')[0],
+    }))
+
+  const serviceIds =
+    Array.isArray(row.service_ids) && row.service_ids.length > 0
+      ? row.service_ids
+      : row.service_id
+        ? [row.service_id]
+        : ['electrician']
+
+  const hasApproxCoords = row.approx_lat != null && row.approx_lng != null
+
+  return {
+    id: row.id,
+    name: row.full_name || 'Service Professional',
+    email: '',
+    mobile: '',
+    serviceId: row.service_id || serviceIds[0],
+    serviceIds,
+    profession: row.profession,
+    experienceYears: Number(row.experience_years) || 1,
+    serviceArea: row.service_area || '',
+    city: row.city || '',
+    description: row.description || '',
+    skills: Array.isArray(row.skills) ? row.skills : [],
+    estimatedPrice: Number(row.estimated_price) || 349,
+    sampleRating: Number(row.rating) || 5.0,
+    sampleReviewCount: Number(row.review_count) || 0,
+    sampleCompletedJobs: Number(row.completed_jobs) || 0,
+    isOnline: Boolean(row.is_online),
+    demoVerified: row.verification_status === 'verified',
+    verificationStatus: row.verification_status || 'pending',
+    idProofName: '',
+    idProofDataUrl: '',
+    tradeCertName: '',
+    tradeCertDataUrl: '',
+    verificationNotes: '',
+    whatsappAlertsEnabled: row.whatsapp_alerts_enabled ?? true,
+    liveLocation: hasApproxCoords
+      ? { lat: Number(row.approx_lat), lng: Number(row.approx_lng), approximate: true }
+      : null,
+    avatarBg: row.avatar_bg || 'bg-electric-600',
+    sampleReviews: workerReviews,
+  }
+}
+
 export function mapWorkerRow(row, reviews = []) {
   const profile = row.profiles || {}
   const workerReviews = reviews
