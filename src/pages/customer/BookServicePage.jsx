@@ -28,6 +28,7 @@ import { compressImageFileToDataUrl } from '../../utils/imageUtils'
 import {
   buildSmsAlertUrl,
   buildWhatsAppAlertUrl,
+  geocodeServiceAddress,
   getWorkerLocalityScore,
 } from '../../utils/locationUtils'
 import { ServiceIcon } from '../../components/common/ServiceIcon'
@@ -79,7 +80,7 @@ export function BookServicePage() {
     city: currentUser?.address?.city || '',
     pinCode: currentUser?.address?.pinCode || '',
     directions: currentUser?.address?.directions || '',
-    coords: liveCoords || null,
+    coords: liveCoords && !liveCoords.approximate ? liveCoords : null,
     scheduledDate: getTodayInputDate(),
     scheduledTime: TIME_SLOTS[1],
     isAsap: false,
@@ -228,6 +229,15 @@ export function BookServicePage() {
         (form.voiceNoteDataUrl
           ? 'Customer shared a voice note describing the issue.'
           : 'Customer requested a quick phone call-back to explain the issue.')
+      const resolvedCoords =
+        form.coords && !form.coords.approximate
+          ? form.coords
+          : (await geocodeServiceAddress({
+              area: form.area.trim(),
+              city: form.city.trim(),
+              pinCode: form.pinCode.trim(),
+            })) || form.coords || null
+
       const booking = await createBooking({
         customerId: currentUser.id,
         customerName: currentUser.name,
@@ -247,7 +257,7 @@ export function BookServicePage() {
           city: form.city.trim(),
           pinCode: form.pinCode.trim(),
           directions: form.directions.trim(),
-          coords: form.coords || liveCoords || null,
+          coords: resolvedCoords,
         },
         scheduledDate: form.isAsap ? getTodayInputDate() : form.scheduledDate,
         scheduledTime: form.isAsap ? 'ASAP Priority Slot' : form.scheduledTime,
@@ -620,7 +630,13 @@ export function BookServicePage() {
                   type="text"
                   required
                   value={form.area}
-                  onChange={(e) => setForm({ ...form, area: e.target.value })}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      area: e.target.value,
+                      coords: prev.coords?.approximate ? null : prev.coords,
+                    }))
+                  }
                   placeholder="Type your area or locality"
                   className="input-base"
                 />
@@ -634,7 +650,13 @@ export function BookServicePage() {
                   type="text"
                   required
                   value={form.city}
-                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      city: e.target.value,
+                      coords: prev.coords?.approximate ? null : prev.coords,
+                    }))
+                  }
                   placeholder="Type your city or town"
                   className="input-base"
                 />
@@ -649,7 +671,13 @@ export function BookServicePage() {
                   maxLength={6}
                   required
                   value={form.pinCode}
-                  onChange={(e) => setForm({ ...form, pinCode: e.target.value.replace(/\D/g, '') })}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      pinCode: e.target.value.replace(/\D/g, ''),
+                      coords: prev.coords?.approximate ? null : prev.coords,
+                    }))
+                  }
                   placeholder="6-digit PIN code"
                   className="input-base"
                 />

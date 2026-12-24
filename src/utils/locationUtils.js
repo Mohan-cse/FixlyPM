@@ -78,3 +78,79 @@ export function buildSmsAlertUrl(mobile, message) {
   if (!digits) return ''
   return `sms:${digits}?body=${encodeURIComponent(message)}`
 }
+
+export function buildOpenStreetMapUrl(coords, zoom = 16) {
+  if (!coords || typeof coords.lat !== 'number' || typeof coords.lng !== 'number') return ''
+  return `https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lng}#map=${zoom}/${coords.lat}/${coords.lng}`
+}
+
+export function buildGoogleMapsDirectionsUrl(origin, destination) {
+  if (!destination || typeof destination.lat !== 'number' || typeof destination.lng !== 'number') {
+    return ''
+  }
+  const dest = `${destination.lat},${destination.lng}`
+  if (origin && typeof origin.lat === 'number' && typeof origin.lng === 'number') {
+    return `https://www.google.com/maps/dir/?api=1&origin=${origin.lat},${origin.lng}&destination=${dest}&travelmode=driving`
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${dest}`
+}
+
+export function formatRelativeTime(isoString) {
+  if (!isoString) return ''
+  const ms = Date.now() - new Date(isoString).getTime()
+  if (!Number.isFinite(ms) || ms < 0) return 'just now'
+  const sec = Math.floor(ms / 1000)
+  if (sec < 30) return 'just now'
+  if (sec < 60) return `${sec}s ago`
+  const min = Math.floor(sec / 60)
+  if (min < 60) return `${min}m ago`
+  const hr = Math.floor(min / 60)
+  if (hr < 24) return `${hr}h ago`
+  return `${Math.floor(hr / 24)}d ago`
+}
+
+const geocodeCache = new Map()
+
+/**
+ * Resolves a typed street/area/city/PIN address to neighborhood { lat, lng } coordinates
+ * using Nominatim so bookings without hardware GPS still get accurate local coordinates.
+ */
+export async function geocodeServiceAddress(address) {
+  if (!address || typeof address !== 'object') return null
+  const queryParts = [address.area, address.city, address.pinCode, 'India']
+    .map((v) => String(v || '').trim())
+    .filter(Boolean)
+  if (queryParts.length <= 1) return null
+
+  const query = queryParts.join(', ')
+  if (geocodeCache.has(query)) {
+    return geocodeCache.get(query)
+  }
+
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 4500)
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(query)}&countrycodes=in&limit=1`,
+      { signal: controller.signal }
+    )
+    if (!res.ok) return null
+    const data = await res.json()
+    const first = Array.isArray(data) ? data[0] : null
+    if (!first?.lat || !first?.lon) return null
+    const coords = {
+      lat: Number(Number(first.lat).toFixed(6)),
+      lng: Number(Number(first.lon).toFixed(6)),
+      accuracy: 500,
+      source: 'geocoded',
+      approximate: false,
+      updatedAt: new Date().toISOString(),
+    }
+    geocodeCache.set(query, coords)
+    return coords
+  } catch {
+    return null
+  } finally {
+    window.clearTimeout(timer)
+  }
+}

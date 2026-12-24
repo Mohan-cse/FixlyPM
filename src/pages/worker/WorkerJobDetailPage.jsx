@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -20,7 +20,14 @@ import {
 } from 'lucide-react'
 import { PhotoViewerModal, WorkPhotoTrigger } from '../../components/common/PhotoViewerModal'
 import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
-import { buildSmsAlertUrl, buildWhatsAppAlertUrl } from '../../utils/locationUtils'
+import {
+  buildSmsAlertUrl,
+  buildWhatsAppAlertUrl,
+  haversineDistanceKm,
+  buildGoogleMapsDirectionsUrl,
+  buildOpenStreetMapUrl,
+  formatRelativeTime,
+} from '../../utils/locationUtils'
 import { compressImageFileToDataUrl } from '../../utils/imageUtils'
 import { useAuth } from '../../context/AuthContext'
 import { useBooking } from '../../context/BookingContext'
@@ -61,7 +68,14 @@ export function WorkerJobDetailPage() {
     submitAfterWorkPhoto,
     updateWorkerProfile,
   } = useBooking()
-  const { t, requestCurrentLocation, locating } = usePreferences()
+  const {
+    t,
+    requestCurrentLocation,
+    locating,
+    liveLocationEnabled,
+    setLiveLocationEnabled,
+    liveCoords,
+  } = usePreferences()
   const [otpInput, setOtpInput] = useState('')
   const [feedback, setFeedback] = useState(null)
   const [submitting, setSubmitting] = useState(false)
@@ -70,8 +84,36 @@ export function WorkerJobDetailPage() {
   const [quoteNotes, setQuoteNotes] = useState('')
   const [warrantyDays, setWarrantyDays] = useState('30')
   const [uploadingAfterPhoto, setUploadingAfterPhoto] = useState(false)
+  const lastGpsSyncRef = useRef({ time: 0, coords: null })
 
   const job = bookings.find((b) => b.bookingId === id)
+  const isAssignedToMe = Boolean(job && job.workerId === currentUser?.id)
+
+  useEffect(() => {
+    if (
+      !isAssignedToMe ||
+      job?.bookingStatus !== 'Worker On The Way' ||
+      !liveLocationEnabled ||
+      !liveCoords?.lat ||
+      liveCoords.approximate
+    ) {
+      return
+    }
+    const now = Date.now()
+    const elapsedMs = now - lastGpsSyncRef.current.time
+    const movedKm = haversineDistanceKm(lastGpsSyncRef.current.coords, liveCoords)
+    if (elapsedMs >= 20000 || (movedKm !== null && movedKm >= 0.05)) {
+      lastGpsSyncRef.current = { time: now, coords: liveCoords }
+      updateWorkerProfile(currentUser.id, { liveLocation: liveCoords })
+    }
+  }, [
+    isAssignedToMe,
+    job?.bookingStatus,
+    liveLocationEnabled,
+    liveCoords,
+    currentUser?.id,
+    updateWorkerProfile,
+  ])
 
   if (!job) {
     return (
@@ -85,9 +127,11 @@ export function WorkerJobDetailPage() {
   }
 
   const isPendingUnassigned = job.bookingStatus === 'Pending' && !job.workerId
-  const isAssignedToMe = job.workerId === currentUser?.id
   const expectedNextStatus = ALLOWED_WORKER_TRANSITIONS[job.bookingStatus]
   const customerCoords = job.address?.coords || null
+  const workerLiveCoords =
+    currentUser?.liveLocation || (!liveCoords?.approximate ? liveCoords : null)
+  const liveDistanceToCustomerKm = haversineDistanceKm(workerLiveCoords, customerCoords)
 
   const handleAccept = async () => {
     setSubmitting(true)
@@ -103,8 +147,10 @@ export function WorkerJobDetailPage() {
   const handleStepAction = async (nextStatus) => {
     setSubmitting(true)
     if (nextStatus === 'Worker On The Way') {
-      const gpsRes = await requestCurrentLocation()
-      if (gpsRes.ok && gpsRes.coords) {
+      const gpsRes = await requestCurrentLocation({ allowIpFallback: false })
+      if (gpsRes.ok && gpsRes.coords && !gpsRes.approximate) {
+        setLiveLocationEnabled(true)
+        lastGpsSyncRef.current = { time: Date.now(), coords: gpsRes.coords }
         await updateWorkerProfile(currentUser.id, { liveLocation: gpsRes.coords })
       }
     }
@@ -118,15 +164,24 @@ export function WorkerJobDetailPage() {
   }
 
   const handleShareLiveGps = async () => {
-    const gpsRes = await requestCurrentLocation()
-    if (!gpsRes.ok || !gpsRes.coords) {
-      setFeedback({ type: 'error', text: gpsRes.error || 'Could not detect GPS location.' })
+    const gpsRes = await requestCurrentLocation({ allowIpFallback: false })
+    if (!gpsRes.ok || !gpsRes.coords || gpsRes.approximate) {
+      setFeedback({
+        type: 'error',
+        text:
+          gpsRes.error ||
+          'Could not get accurate device GPS. Please turn on Phone/Browser Location Services and try again.',
+      })
       return
     }
+    setLiveLocationEnabled(true)
+    lastGpsSyncRef.current = { time: Date.now(), coords: gpsRes.coords }
     await updateWorkerProfile(currentUser.id, { liveLocation: gpsRes.coords })
     setFeedback({
       type: 'success',
-      text: `Live location shared (${gpsRes.coords.lat}, ${gpsRes.coords.lng}). Customer can see distance & ETA.`,
+      text: `Accurate live GPS shared (${gpsRes.coords.lat}, ${gpsRes.coords.lng}${
+        gpsRes.coords.accuracy ? `, ±${gpsRes.coords.accuracy}m` : ''
+      }). Customer tracking updated.`,
     })
   }
 
@@ -491,24 +546,74 @@ export function WorkerJobDetailPage() {
 
             {/* Live GPS Location Share while travelling */}
             {['Accepted', 'Worker On The Way'].includes(job.bookingStatus) && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-surface-subtle p-4 dark:border-navy-700 dark:bg-navy-950">
-                <div>
-                  <p className="text-xs font-bold text-navy-900 dark:text-white">
-                    Live Arrival Distance &amp; Map Sharing
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Ping your live GPS so the customer sees your arrival ETA in real time.
-                  </p>
+              <div className="space-y-3 rounded-2xl border border-slate-200 bg-surface-subtle p-4 dark:border-navy-700 dark:bg-navy-950">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="flex items-center gap-2 text-xs font-bold text-navy-900 dark:text-white">
+                      <span>Live Arrival Distance &amp; Map Sharing</span>
+                      {liveLocationEnabled && job.bookingStatus === 'Worker On The Way' && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                          ● Auto-Syncing GPS
+                        </span>
+                      )}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      Shares real device GPS only (blocks inaccurate IP-city pins) so your ETA is exact.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleShareLiveGps}
+                    disabled={locating}
+                    className="btn-secondary px-3.5 py-2 text-xs"
+                  >
+                    <Navigation className="h-3.5 w-3.5 text-electric-600" />
+                    {locating ? 'Locking GPS...' : 'Share My Live GPS'}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleShareLiveGps}
-                  disabled={locating}
-                  className="btn-secondary px-3.5 py-2 text-xs"
-                >
-                  <Navigation className="h-3.5 w-3.5 text-electric-600" />
-                  {locating ? 'Updating GPS...' : 'Share My Live GPS'}
-                </button>
+
+                {workerLiveCoords && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] dark:border-navy-800 dark:bg-navy-900">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      {workerLiveCoords.approximate ? (
+                        <strong className="text-amber-600 dark:text-amber-400">
+                          Old approximate coordinate detected — tap Share My Live GPS outdoors/with GPS ON
+                        </strong>
+                      ) : (
+                        <>
+                          Your Pin: <strong>{workerLiveCoords.lat}, {workerLiveCoords.lng}</strong>
+                          {workerLiveCoords.accuracy ? ` (±${workerLiveCoords.accuracy}m)` : ''}
+                          {workerLiveCoords.updatedAt
+                            ? ` • ${formatRelativeTime(workerLiveCoords.updatedAt)}`
+                            : ''}
+                          {liveDistanceToCustomerKm !== null &&
+                            liveDistanceToCustomerKm <= 150 &&
+                            ` • ${liveDistanceToCustomerKm} km to customer`}
+                        </>
+                      )}
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <a
+                        href={buildOpenStreetMapUrl(workerLiveCoords, 15)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-bold text-electric-600 hover:underline dark:text-electric-400"
+                      >
+                        Check My Pin ↗
+                      </a>
+                      {customerCoords && !customerCoords.approximate && (
+                        <a
+                          href={buildGoogleMapsDirectionsUrl(workerLiveCoords, customerCoords)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-bold text-emerald-700 hover:underline dark:text-emerald-400"
+                        >
+                          Navigate Route ↗
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

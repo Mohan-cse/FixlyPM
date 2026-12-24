@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -21,12 +21,17 @@ import {
   Heart,
   RotateCcw,
   ShieldCheck,
+  RefreshCw,
 } from 'lucide-react'
 import { PhotoViewerModal } from '../../components/common/PhotoViewerModal'
 import { VoiceNotePlayer } from '../../components/common/VoiceNoteControl'
 import {
+  buildGoogleMapsDirectionsUrl,
+  buildOpenStreetMapUrl,
   buildSmsAlertUrl,
   buildWhatsAppAlertUrl,
+  formatRelativeTime,
+  geocodeServiceAddress,
   haversineDistanceKm,
 } from '../../utils/locationUtils'
 import { useAuth } from '../../context/AuthContext'
@@ -50,18 +55,45 @@ const TIMELINE_STAGES = [
 export function BookingTrackingPage() {
   const { id } = useParams()
   const { currentUser } = useAuth()
-  const { bookings, workers, cancelBooking, respondToQuote } = useBooking()
-  const { liveLocationEnabled, liveCoords, favoriteWorkerIds, toggleFavoriteWorker, t } =
-    usePreferences()
+  const { bookings, workers, cancelBooking, respondToQuote, refreshBookings, refreshingBookings } =
+    useBooking()
+  const { favoriteWorkerIds, toggleFavoriteWorker, t } = usePreferences()
 
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [photoModal, setPhotoModal] = useState(null)
   const [showReceipt, setShowReceipt] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const [geocodedBookingCoords, setGeocodedBookingCoords] = useState(null)
 
   const booking = bookings.find(
     (b) => b.bookingId === id && b.customerId === currentUser?.id
   )
+
+  useEffect(() => {
+    if (!booking?.address) return
+    const saved = booking.address.coords
+    if (saved && typeof saved.lat === 'number' && !saved.approximate) {
+      setGeocodedBookingCoords(null)
+      return
+    }
+    let active = true
+    geocodeServiceAddress(booking.address).then((resolved) => {
+      if (active && resolved) {
+        setGeocodedBookingCoords(resolved)
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [booking?.bookingId, booking?.address])
+
+  useEffect(() => {
+    if (!booking || booking.bookingStatus !== 'Worker On The Way') return undefined
+    const timer = window.setInterval(() => {
+      refreshBookings()
+    }, 15000)
+    return () => window.clearInterval(timer)
+  }, [booking, refreshBookings])
 
   if (!booking) {
     return (
@@ -83,8 +115,16 @@ export function BookingTrackingPage() {
 
   const canCancel = CANCELLABLE_STATUSES.includes(booking.bookingStatus)
   const currentStageIndex = TIMELINE_STAGES.indexOf(booking.bookingStatus)
-  const activeCoords = booking.address?.coords || (liveLocationEnabled ? liveCoords : null)
-  const workerDistanceKm = haversineDistanceKm(activeCoords, assignedWorker?.liveLocation)
+  const savedBookingCoords = booking.address?.coords
+  const activeCoords =
+    savedBookingCoords && typeof savedBookingCoords.lat === 'number' && !savedBookingCoords.approximate
+      ? savedBookingCoords
+      : geocodedBookingCoords || (savedBookingCoords?.lat ? savedBookingCoords : null)
+  const workerLiveCoords = assignedWorker?.liveLocation || null
+  const isWorkerApprox = Boolean(workerLiveCoords?.approximate)
+  const rawDistanceKm = haversineDistanceKm(activeCoords, workerLiveCoords)
+  const isRealisticDistance = rawDistanceKm !== null && !isWorkerApprox && rawDistanceKm <= 150
+  const workerDistanceKm = isRealisticDistance ? rawDistanceKm : null
   const isFavWorker = assignedWorker ? favoriteWorkerIds.includes(assignedWorker.id) : false
 
   const handleQuoteDecision = async (decision) => {
@@ -483,23 +523,83 @@ export function BookingTrackingPage() {
                       <strong>Phone:</strong> {assignedWorker.mobile}
                     </p>
                   )}
-                  {assignedWorker.liveLocation && (
-                    <div className="pt-1">
-                      <p className="font-semibold text-emerald-700 dark:text-emerald-300">
-                        {workerDistanceKm !== null
-                          ? `Live ETA: ~${Math.max(5, Math.round(workerDistanceKm * 3.5))} mins (${workerDistanceKm} km away)`
-                          : 'Live GPS shared by technician'}
-                      </p>
-                      <a
-                        href={`https://www.openstreetmap.org/?mlat=${assignedWorker.liveLocation.lat}&mlon=${assignedWorker.liveLocation.lng}#map=15/${assignedWorker.liveLocation.lat}/${assignedWorker.liveLocation.lng}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-bold text-electric-600 hover:underline dark:text-electric-400"
-                      >
-                        <Navigation className="h-3 w-3" />
-                        Track Technician Live Location ↗
-                      </a>
+                  {workerLiveCoords ? (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold uppercase tracking-wider text-[10px] text-slate-400">
+                          Technician Live Tracking
+                        </span>
+                        <button
+                          type="button"
+                          onClick={refreshBookings}
+                          disabled={refreshingBookings}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-electric-600 hover:underline dark:text-electric-400"
+                        >
+                          <RefreshCw
+                            className={`h-3 w-3 ${refreshingBookings ? 'animate-spin' : ''}`}
+                          />
+                          {refreshingBookings ? 'Syncing...' : 'Refresh'}
+                        </button>
+                      </div>
+
+                      {isWorkerApprox ? (
+                        <p className="font-semibold text-amber-700 dark:text-amber-300">
+                          Approximate technician zone only — exact GPS will appear once technician shares GPS.
+                        </p>
+                      ) : rawDistanceKm !== null && rawDistanceKm > 150 ? (
+                        <p className="font-semibold text-amber-700 dark:text-amber-300">
+                          GPS mismatch ({rawDistanceKm} km — technician&apos;s device may be using VPN or stale city location). Call technician to confirm exact arrival.
+                        </p>
+                      ) : workerDistanceKm !== null ? (
+                        <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+                          {workerDistanceKm < 0.4
+                            ? `Arriving now (${workerDistanceKm} km away)`
+                            : `Live ETA: ~${Math.max(5, Math.round(workerDistanceKm * 3.5))} mins (${workerDistanceKm} km away)`}
+                        </p>
+                      ) : (
+                        <p className="font-semibold text-emerald-700 dark:text-emerald-300">
+                          Live GPS shared by technician
+                        </p>
+                      )}
+
+                      {!isWorkerApprox && (
+                        <>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Pin: {workerLiveCoords.lat}, {workerLiveCoords.lng}
+                            {workerLiveCoords.accuracy ? ` (±${workerLiveCoords.accuracy}m)` : ''}
+                            {workerLiveCoords.updatedAt
+                              ? ` • Updated ${formatRelativeTime(workerLiveCoords.updatedAt)}`
+                              : ''}
+                          </p>
+                          <div className="flex flex-wrap gap-3 pt-0.5">
+                            <a
+                              href={buildOpenStreetMapUrl(workerLiveCoords, 15)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-electric-600 hover:underline dark:text-electric-400"
+                            >
+                              <Navigation className="h-3 w-3" />
+                              View Technician Pin ↗
+                            </a>
+                            {activeCoords && (
+                              <a
+                                href={buildGoogleMapsDirectionsUrl(workerLiveCoords, activeCoords)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline dark:text-emerald-400"
+                              >
+                                <MapPin className="h-3 w-3" />
+                                View Live Route ↗
+                              </a>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </div>
+                  ) : (
+                    <p className="pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      Technician has not shared live GPS yet. GPS updates automatically once they start travelling.
+                    </p>
                   )}
                 </div>
                 <div className="flex gap-2">

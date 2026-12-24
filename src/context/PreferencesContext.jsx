@@ -255,13 +255,17 @@ export function PreferencesProvider({ children }) {
     writeStorage('favorite_workers', favoriteWorkerIds)
   }, [favoriteWorkerIds])
 
-  const requestCurrentLocation = useCallback(async () => {
+  const requestCurrentLocation = useCallback(async ({ allowIpFallback = true } = {}) => {
     if (!navigator.geolocation) {
-      const ipFallback = await fetchApproximateIpLocation()
-      if (ipFallback) {
-        setLiveCoords(ipFallback.coords)
-        setLocationError('')
-        return { ok: true, ...ipFallback, approximate: true }
+      if (allowIpFallback) {
+        const ipFallback = await fetchApproximateIpLocation()
+        if (ipFallback) {
+          if (!liveCoordsRef.current || liveCoordsRef.current.approximate) {
+            setLiveCoords(ipFallback.coords)
+          }
+          setLocationError('')
+          return { ok: true, ...ipFallback, approximate: true }
+        }
       }
       const msg = 'Geolocation is not supported by this browser.'
       setLocationError(msg)
@@ -271,31 +275,35 @@ export function PreferencesProvider({ children }) {
     setLocating(true)
     setLocationError('')
 
-    const buildCoords = (pos) => ({
+    const buildCoords = (pos, source) => ({
       lat: Number(pos.coords.latitude.toFixed(6)),
       lng: Number(pos.coords.longitude.toFixed(6)),
       accuracy: Math.round(pos.coords.accuracy || 0),
+      source,
+      approximate: false,
       updatedAt: new Date().toISOString(),
     })
 
-    // 1. Try high-accuracy GPS first (allows up to 60s cached GPS fix)
+    // 1. Try high-accuracy device GPS first (allow up to 12s for indoor satellite/OS lock)
     let attempt = await getBrowserPosition({
       enableHighAccuracy: true,
-      timeout: 7000,
-      maximumAge: 60000,
+      timeout: 12000,
+      maximumAge: 30000,
     })
+    let detectedSource = 'gps'
 
-    // 2. If GPS timed out or is unavailable indoors/desktop, retry with network/Wi-Fi location
+    // 2. If GPS timed out or is unavailable indoors/desktop, retry with OS Wi-Fi/cell location
     if (!attempt.ok && attempt.err?.code !== 1) {
+      detectedSource = 'network'
       attempt = await getBrowserPosition({
         enableHighAccuracy: false,
         timeout: 12000,
-        maximumAge: 300000,
+        maximumAge: 120000,
       })
     }
 
     if (attempt.ok && attempt.pos) {
-      const coords = buildCoords(attempt.pos)
+      const coords = buildCoords(attempt.pos, detectedSource)
       setLiveCoords(coords)
       setLocating(false)
       return { ok: true, coords, approximate: false }
@@ -304,31 +312,35 @@ export function PreferencesProvider({ children }) {
     const err = attempt.err
     if (err?.code === 1) {
       const msg =
-        'Location permission denied. Please allow location access in your browser bar, or enter your address manually.'
+        'Location permission denied. Please allow location access in your browser/device settings and retry.'
       setLocationError(msg)
       setLocating(false)
       return { ok: false, error: msg }
     }
 
-    // 3. Fallback to cached coords in memory or approximate IP geolocation when GPS times out
-    if (liveCoordsRef.current?.lat && liveCoordsRef.current?.lng) {
+    // 3. Fallback to previous non-approximate GPS fix if available
+    if (liveCoordsRef.current?.lat && liveCoordsRef.current?.lng && !liveCoordsRef.current.approximate) {
       setLocating(false)
       return {
         ok: true,
         coords: liveCoordsRef.current,
-        approximate: Boolean(liveCoordsRef.current.approximate),
+        approximate: false,
       }
     }
 
-    const ipFallback = await fetchApproximateIpLocation()
-    if (ipFallback) {
-      setLiveCoords(ipFallback.coords)
-      setLocating(false)
-      return { ok: true, ...ipFallback, approximate: true }
+    // 4. Only use IP city fallback when explicitly allowed (never for live worker ETA sharing)
+    if (allowIpFallback) {
+      const ipFallback = await fetchApproximateIpLocation()
+      if (ipFallback) {
+        setLiveCoords(ipFallback.coords)
+        setLocating(false)
+        return { ok: true, ...ipFallback, approximate: true }
+      }
     }
 
-    const msg =
-      'Location signal timed out on this device. Please turn on device Location Services or enter your address manually.'
+    const msg = allowIpFallback
+      ? 'Location signal timed out on this device. Please turn on device Location Services or enter your address manually.'
+      : 'Could not lock real device GPS. Please turn on GPS / Location Services on your phone so the customer sees your accurate location (approximate IP location was blocked).'
     setLocationError(msg)
     setLocating(false)
     return { ok: false, error: msg }
@@ -363,6 +375,8 @@ export function PreferencesProvider({ children }) {
           lat: Number(pos.coords.latitude.toFixed(6)),
           lng: Number(pos.coords.longitude.toFixed(6)),
           accuracy: Math.round(pos.coords.accuracy || 0),
+          source: 'gps',
+          approximate: false,
           updatedAt: new Date().toISOString(),
         })
         setLocationError('')
@@ -372,7 +386,7 @@ export function PreferencesProvider({ children }) {
           setLocationError('Location permission denied in browser settings.')
         }
       },
-      { enableHighAccuracy: false, maximumAge: 60000, timeout: 30000 }
+      { enableHighAccuracy: true, maximumAge: 15000, timeout: 25000 }
     )
 
     return () => {

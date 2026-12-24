@@ -206,7 +206,7 @@ export function WorkerProfilePage() {
       serviceArea:
         readable ||
         (res.coords ? `GPS: ${res.coords.lat}, ${res.coords.lng}` : prev.serviceArea),
-      liveLocation: res.coords || prev.liveLocation,
+      liveLocation: res.coords && !res.approximate ? res.coords : prev.liveLocation,
     }))
   }
 
@@ -367,7 +367,13 @@ export function WorkerProfilePage() {
               type="text"
               required
               value={form.serviceArea}
-              onChange={(e) => setForm({ ...form, serviceArea: e.target.value })}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  serviceArea: e.target.value,
+                  liveLocation: prev.liveLocation?.approximate ? null : prev.liveLocation,
+                }))
+              }
               placeholder="Type your city or neighborhood"
               className="input-base"
             />
